@@ -8,7 +8,7 @@ const {rateLimit} = require('express-rate-limit');
 const connectDB = require('./config/db');
 const { notFound, errorHandler } = require('./middleware/errorMiddleware');
 const productRoutes = require('./routes/productRoutes');                  // Step 6
-//const authRoutes = require('./routes/authRoutes');                        // Step 7
+const authRoutes = require('./routes/authRoutes');                        // Step 7
 //const cartRoutes = require('./routes/cartRoutes');                        // Step 9
 //const orderRoutes = require('./routes/orderRoutes');                      // Step 10
 //const { startExpiredOrderJob } = require('./jobs/releaseExpiredOrders');  // Step 10
@@ -38,7 +38,7 @@ app.use('/api', rateLimit({
 app.get('/api/health', (req, res) => res.json({ status: 'ok' }));
 
 app.use('/api/products', productRoutes);  
-//app.use('/api/auth', authRoutes);         
+app.use('/api/auth', authRoutes);         
 //app.use('/api/cart', cartRoutes);         
 //app.use('/api/orders', orderRoutes);      
 
