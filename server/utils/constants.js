@@ -1,0 +1,19 @@
+const CATEGORIES = ['Mobiles', 'Laptops', 'Cameras', 'Books', 'Watches', 'Apparel', 'Shoes'];
+
+const ORDER_STATUS = Object.freeze({
+  PENDING_PAYMENT: 'PENDING_PAYMENT',
+  PAID: 'PAID',
+  SHIPPED: 'SHIPPED',
+  DELIVERED: 'DELIVERED',
+  CANCELLED: 'CANCELLED',
+});
+
+const PAYMENT_METHODS = ['CARD', 'UPI', 'NETBANKING'];
+const PAYMENT_WINDOW_MINUTES = 15; 
+const FREE_SHIPPING_MIN = 500;     
+const SHIPPING_FEE = 40;           
+
+module.exports = {
+  CATEGORIES, ORDER_STATUS, PAYMENT_METHODS,
+  PAYMENT_WINDOW_MINUTES, FREE_SHIPPING_MIN, SHIPPING_FEE,
+};
