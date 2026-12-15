@@ -1,0 +1,178 @@
+[
+  {
+    "name": "Nova X5 Smartphone",
+    "brand": "Nova",
+    "category": "Mobiles",
+    "price": 18999,
+    "stock": 40,
+    "description": "6.5\" AMOLED display, 128GB storage, 5000mAh battery, 50MP camera.",
+    "_id": "1",
+    "rating": 4.5,
+    "numReviews": 2
+  },
+  {
+    "name": "Pixelon 8 Pro",
+    "brand": "Pixelon",
+    "category": "Mobiles",
+    "price": 54999,
+    "stock": 15,
+    "description": "Flagship phone with 256GB storage, 120Hz display and triple camera.",
+    "_id": "2",
+    "rating": 4.5,
+    "numReviews": 2
+  },
+  {
+    "name": "AeroBook 14 Laptop",
+    "brand": "Aero",
+    "category": "Laptops",
+    "price": 62999,
+    "stock": 10,
+    "description": "14\" thin and light laptop, 16GB RAM, 512GB SSD, 12h battery.",
+    "_id": "3",
+    "rating": 4.5,
+    "numReviews": 2
+  },
+  {
+    "name": "Corewise 15 Laptop",
+    "brand": "Corewise",
+    "category": "Laptops",
+    "price": 45999,
+    "stock": 12,
+    "description": "15.6\" FHD laptop, 8GB RAM, 512GB SSD, ideal for students.",
+    "_id": "4",
+    "rating": 4.5,
+    "numReviews": 2
+  },
+  {
+    "name": "Shutter Z50 Mirrorless Camera",
+    "brand": "Shutter",
+    "category": "Cameras",
+    "price": 72999,
+    "stock": 5,
+    "description": "24MP mirrorless camera with 4K video and 18-55mm kit lens.",
+    "_id": "5",
+    "rating": 4.5,
+    "numReviews": 2
+  },
+  {
+    "name": "GoWild ActionCam 4K",
+    "brand": "GoWild",
+    "category": "Cameras",
+    "price": 14999,
+    "stock": 1,
+    "description": "Waterproof 4K action camera with image stabilisation. Limited stock!",
+    "_id": "6",
+    "rating": 4.5,
+    "numReviews": 2
+  },
+  {
+    "name": "Clean Code Basics",
+    "brand": "TechPress",
+    "category": "Books",
+    "price": 499,
+    "stock": 100,
+    "description": "A beginner-friendly guide to writing readable code.",
+    "_id": "7",
+    "rating": 4.5,
+    "numReviews": 2
+  },
+  {
+    "name": "The Art of System Design",
+    "brand": "TechPress",
+    "category": "Books",
+    "price": 799,
+    "stock": 2,
+    "description": "Learn to design scalable systems step by step. Limited stock!",
+    "_id": "8",
+    "rating": 4.5,
+    "numReviews": 2
+  },
+  {
+    "name": "Pulse Smartwatch 2",
+    "brand": "Pulse",
+    "category": "Watches",
+    "price": 4999,
+    "stock": 30,
+    "description": "Heart rate, SpO2, sleep tracking and 7-day battery.",
+    "_id": "9",
+    "rating": 4.5,
+    "numReviews": 2
+  },
+  {
+    "name": "Classic Steel Analog Watch",
+    "brand": "Timecraft",
+    "category": "Watches",
+    "price": 2999,
+    "stock": 20,
+    "description": "Stainless steel analog watch, water resistant 50m.",
+    "_id": "10",
+    "rating": 4.5,
+    "numReviews": 2
+  },
+  {
+    "name": "Cotton Crew T-Shirt",
+    "brand": "UrbanWeave",
+    "category": "Apparel",
+    "price": 499,
+    "stock": 150,
+    "description": "100% cotton, regular fit, unisex.",
+    "_id": "11",
+    "rating": 4.5,
+    "numReviews": 2
+  },
+  {
+    "name": "Slim Fit Denim Jacket",
+    "brand": "UrbanWeave",
+    "category": "Apparel",
+    "price": 1999,
+    "stock": 25,
+    "description": "Classic blue denim jacket, slim fit.",
+    "_id": "12",
+    "rating": 4.5,
+    "numReviews": 2
+  },
+  {
+    "name": "Hooded Sweatshirt",
+    "brand": "UrbanWeave",
+    "category": "Apparel",
+    "price": 1299,
+    "stock": 40,
+    "description": "Warm fleece hoodie with front pocket.",
+    "_id": "13",
+    "rating": 4.5,
+    "numReviews": 2
+  },
+  {
+    "name": "StrideRun Running Shoes",
+    "brand": "Stride",
+    "category": "Shoes",
+    "price": 2999,
+    "stock": 35,
+    "description": "Lightweight cushioned shoes for daily running.",
+    "_id": "14",
+    "rating": 4.5,
+    "numReviews": 2
+  },
+  {
+    "name": "Leather Formal Shoes",
+    "brand": "Oxford & Co",
+    "category": "Shoes",
+    "price": 3499,
+    "stock": 18,
+    "description": "Genuine leather formal shoes for office wear.",
+    "_id": "15",
+    "rating": 4.5,
+    "numReviews": 2
+  },
+  {
+    "name": "Stride Limited Edition Sneakers",
+    "brand": "Stride",
+    "category": "Shoes",
+    "price": 8999,
+    "stock": 1,
+    "description": "Only one pair left! Used for the stock race test.",
+    "_id": "16",
+    "rating": 4.5,
+    "numReviews": 2
+  }
+]

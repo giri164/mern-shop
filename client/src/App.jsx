@@ -1,122 +1,189 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import {
+  Link,
+  Routes,
+  Route,
+  Navigate,
+  useLocation,
+  useNavigate,
+} from "react-router-dom";
 
-function App() {
-  const [count, setCount] = useState(0)
+import { useCart } from "./context/CartContext";
+import { useAuth } from "./context/AuthContext";
+import { preview } from "./api/axios";
+
+import Home from "./pages/HomePage";
+import Login from "./pages/LoginPage";
+import Register from "./pages/RegisterPage";
+import Product from "./pages/ProductPage";
+import Cart from "./pages/CartPage";
+import Checkout from "./pages/Checkout";
+import Payment from "./pages/Payment";
+import Orders from "./pages/Orders";
+
+export default function App() {
+  const { user, logout } = useAuth();
+  const { items } = useCart();
+
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  // Restrict access to authenticated users
+  const protectedPage = (page) =>
+    user ? (
+      page
+    ) : (
+      <Navigate to="/login" state={{ from: location }} replace />
+    );
 
   return (
     <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
+      {/* Demo Mode Banner */}
+      {preview && (
+        <div className="text-center py-2 bg-amber-100 text-sm px-3">
+          Preview · Sample products and simulated login. Use fictional
+          details only.
         </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
+      )}
 
-      <div className="ticks"></div>
+      {/* Navigation Bar */}
+      <nav className="bg-white border-b border-slate-200">
+        <div className="mx-auto max-w-7xl px-4 py-4 flex flex-wrap gap-4 items-center text-sm font-semibold">
 
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
+          {/* Logo */}
+          <Link className="text-primary text-2xl tracking-tight" to="/">
+            ShopNest
+          </Link>
 
-      <div className="ticks"></div>
-      <section id="spacer"></section>
+          {/* Search Bar */}
+          <form
+            className="flex flex-1 min-w-48 bg-slate-100 rounded-xl px-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+
+              const search =
+                e.currentTarget.elements.search.value.trim();
+
+              navigate("/?search=" + encodeURIComponent(search));
+            }}
+          >
+            <input
+              className="py-3 flex-1 outline-none"
+              name="search"
+              placeholder="Find a product"
+              aria-label="Find a product"
+            />
+
+            <button
+              type="submit"
+              className="text-primary"
+            >
+              Search
+            </button>
+          </form>
+
+          {/* Authentication and Orders */}
+          {user ? (
+            <>
+              <Link
+                to="/orders"
+                className="hover:text-primary transition"
+              >
+                My Orders
+              </Link>
+
+              <button
+                onClick={logout}
+                className="hover:text-danger transition"
+              >
+                Log out
+              </button>
+            </>
+          ) : (
+            <>
+              <Link
+                to="/login"
+                className="hover:text-primary transition"
+              >
+                Login
+              </Link>
+
+              <Link
+                to="/register"
+                className="hover:text-primary transition"
+              >
+                Register
+              </Link>
+            </>
+          )}
+
+          {/* Shopping Cart */}
+          <Link
+            className="bg-primary px-4 py-2 text-white rounded-xl hover:bg-primary-dark transition"
+            to="/cart"
+          >
+            Cart ({items.reduce((sum, item) => sum + item.quantity, 0)})
+          </Link>
+        </div>
+      </nav>
+
+      {/* Application Routes */}
+      <Routes>
+
+        {/* Public Routes */}
+        <Route path="/" element={<Home />} />
+
+        <Route path="/login" element={<Login />} />
+
+        <Route path="/register" element={<Register />} />
+
+        <Route
+          path="/product/:id"
+          element={<Product key={location.pathname} />}
+        />
+
+        {/* Cart Page */}
+        <Route
+          path="/cart"
+          element={protectedPage(<Cart />)}
+        />
+
+        {/* Checkout Page */}
+        <Route
+          path="/checkout"
+          element={protectedPage(<Checkout />)}
+        />
+
+        {/* Payment Page */}
+        <Route
+          path="/pay/:id"
+          element={protectedPage(
+            <Payment key={location.pathname} />
+          )}
+        />
+
+        {/* My Orders Page */}
+        <Route
+          path="/orders"
+          element={protectedPage(
+            <Orders key="history" />
+          )}
+        />
+
+        {/* Individual Order Details */}
+        <Route
+          path="/orders/:id"
+          element={protectedPage(
+            <Orders key={location.pathname} />
+          )}
+        />
+
+        {/* Unknown Routes */}
+        <Route
+          path="*"
+          element={<Navigate to="/" replace />}
+        />
+
+      </Routes>
     </>
-  )
+  );
 }
-
-export default App

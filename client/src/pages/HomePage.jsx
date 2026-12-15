@@ -119,7 +119,7 @@ export default function Home() {
             reviews and quick delivery across India.
           </p>
           <a
-            href="#products"
+            href="#products" onClick={e=>{e.preventDefault();document.getElementById("products")?.scrollIntoView()}}
             className="mt-8 inline-block rounded-xl bg-primary px-7 py-3 text-sm font-semibold text-white transition hover:bg-primary-dark"
           >
             Shop Now

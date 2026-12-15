@@ -194,7 +194,7 @@ export default function ProductDetails() {
             {product.name}
           </h1>
 
-          <a href="#reviews" className="mt-3 flex w-fit items-center gap-2 text-sm">
+          <a href="#reviews" onClick={e=>{e.preventDefault();document.getElementById("reviews")?.scrollIntoView()}} className="mt-3 flex w-fit items-center gap-2 text-sm">
             <StarRating value={rating} />
             <span className="font-medium">{rating.toFixed(1)}</span>
             <span className="text-slate-500">({reviewCount} reviews)</span>
