@@ -1,0 +1,11 @@
+.shop-admin h1{font-size:1.8rem;font-weight:750;letter-spacing:-.03em;margin-bottom:1rem}
+.shop-admin :is(input,select,textarea){background:white;border:1px solid #cbd5e1;border-radius:10px;padding:.65rem;width:100%}
+.shop-admin button{border-radius:9px;font-weight:600;padding:.6rem .9rem;background:#eef2ff;color:#3730a3}
+.shop-admin button.primary{background:#4338ca;color:white}
+.shop-admin button.remove{background:#fff1f2;color:#be123c}
+.shop-admin button:hover{filter:brightness(.95)}
+.shop-admin article,.shop-admin form{background:white;border:1px solid #e2e8f0;border-radius:16px;padding:1.2rem;margin:12px 0}
+.shop-admin .row{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;overflow-wrap:anywhere}
+.shop-admin label{font-size:.88rem;font-weight:600;text-transform:capitalize}
+.shop-admin [role=alert]{color:#be123c;margin:.7rem 0}
+.shop-admin [role=status]{color:#047857;margin:.7rem 0}

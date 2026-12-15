@@ -1,3 +1,4 @@
+import Admin from "./pages/admin/Admin";
 import {
   Link,
   Routes,
@@ -125,9 +126,12 @@ export default function App() {
           </Link>
         </div>
       </nav>
+      {user?.isAdmin === true && <div className="bg-slate-900 text-white"><div className="max-w-7xl mx-auto px-4 py-3 flex gap-5 text-sm"><strong>Admin</strong><Link to="/admin/products">Products</Link><Link to="/admin/orders">Orders</Link></div></div>} 
 
       {/* Application Routes */}
       <Routes>
+        <Route path="/admin/products" element={<Admin key="products" section="products"/>}/>
+        <Route path="/admin/orders" element={<Admin key="orders" section="orders"/>}/>
 
         {/* Public Routes */}
         <Route path="/" element={<Home />} />

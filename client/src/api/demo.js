@@ -1,12 +1,18 @@
 import products from "./catalog.json";
-let cart = [{ product: products[0], qty: 1 }];
+try {
+  const saved=JSON.parse(localStorage.getItem("shopnest_admin_products"))
+  if(Array.isArray(saved))products.splice(0,products.length,...saved)
+} catch {}
+let cart = products.length ? [{ product: products[0], qty: 1 }] : [];
 const reviews = {};
 export default async function demo(config) {
   const [, , resource, id, sub] = config.url.split("/");
   const body = JSON.parse(config.data || "{}");
   const { search = "", category, page = 1, limit = 8 } = config.params || {};
   let data;
-  if (resource === "auth") data = { name: "Demo shopper", _id: "demo" };
+  if (resource === "auth" && id === "login" && body.email?.trim().toLowerCase() === "admin@example.com")
+    data = { name:"Demo admin", _id:"demo-admin", isAdmin:true }
+  else if (resource === "auth") data = { name: "Demo shopper", _id: "demo" };
   else if (resource === "cart") {
     const key = id || body.productId;
     if (config.method === "delete")

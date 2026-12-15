@@ -1,0 +1,45 @@
+import {useEffect,useState} from 'react'
+import {orders,transition,message} from './service'
+import {formatPrice} from '../../utils/helpers'
+import Pagination from '../../components/Pagination'
+export default function AdminOrdersPage(){
+ const [status,filter]=useState(''),[page,go]=useState(1),[data,set]=useState(null)
+ const [busy,lock]=useState(false),[error,fail]=useState(''),[notice,say]=useState(''),[rev,reload]=useState(0)
+ useEffect(()=>{
+   let active=true
+   set(null);fail('')
+   orders(status,page).then(d=>{if(active)set(d)}).catch(e=>{if(active)fail(message(e))})
+   return ()=>{active=false}
+ },[status,page,rev])
+ async function update(o,next){
+   if(!window.confirm('Change order #'+o.id+' to '+next+'?'))return
+   lock(true);fail('');say('')
+   try{
+     await transition(o.id,next)
+     say('Order #'+o.id+' updated to '+next)
+     go(1);reload(n=>n+1)
+   }catch(e){fail(message(e))}finally{lock(false)}
+ }
+ return <>
+ <div className="row"><h1>Order management</h1>
+ <button disabled={busy} onClick={()=>reload(n=>n+1)}>Refresh</button></div>
+ <label>Filter by status<select disabled={busy} value={status} onChange={e=>{filter(e.target.value);go(1);say('')}}>
+ <option value="">All orders</option>
+ {['PENDING_PAYMENT','PAID','SHIPPED','DELIVERED','CANCELLED','PAYMENT_FAILED'].map(s=><option key={s} value={s}>{s.replaceAll('_',' ')}</option>)}
+ </select></label>
+ {error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
+ {!data?!error&&'Loading…':!data.orders.length?'No matching orders.':data.orders.map(o=>{
+ const a=o.shippingAddress||{}
+ return <article key={o.id}>
+ <div className="row"><strong>#{o.id}</strong><b className="text-indigo-700">{o.status.replaceAll('_',' ')}</b></div>
+ <p className="text-sm text-slate-500 my-2">{new Date(o.createdAt).toLocaleString('en-IN')} · {o.user?.name||a.fullName||'Customer'} {o.user?.email}</p>
+ <p>{[a.address,a.city,a.postalCode,a.country,a.phone].filter(Boolean).join(', ')}</p>
+ <ul className="my-3">{o.items.map(i=><li key={i.id}>{i.name} × {i.quantity}</li>)}</ul>
+ <div className="row"><b>{formatPrice(o.total)} · {o.payment?.method||'No payment method recorded'}</b>
+ <div className="flex flex-wrap gap-2">
+ {['PAID','SHIPPED'].includes(o.status)&&<button className="primary" disabled={busy} onClick={()=>update(o,o.status==='PAID'?'SHIPPED':'DELIVERED')}>{o.status==='PAID'?'Mark shipped':'Mark delivered'}</button>}
+ {['PENDING_PAYMENT','PAID','PAYMENT_FAILED'].includes(o.status)&&<button className="remove" disabled={busy} onClick={()=>update(o,'CANCELLED')}>Cancel order</button>}
+ </div></div></article>})}
+ <Pagination page={page} totalPages={data?.pages||0} onChange={go}/>
+ </>
+}
