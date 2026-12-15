@@ -1,3 +1,5 @@
+import { productPhoto } from "../../utils/productPhotos";
+import ProductImage from "../../components/ProductImage";
 import {useEffect,useState} from 'react'
 import {products,details,changeProduct,message} from './service'
 import Pagination from '../../components/Pagination'
@@ -41,7 +43,7 @@ export default function AdminProductsPage(){
  <input type="search" aria-label="Search products" placeholder="Search products by name" value={search} onChange={e=>{filter(e.target.value);go(1)}}/>
  {!data?!error&&'Loading…':!data.products.length?'No products found.':data.products.map(p=>
  <article key={p._id} className="row">
- <div><b>{p.name}</b><p className="text-sm text-slate-500">{p.category} · {formatPrice(p.price)} · {p.stock} in stock</p></div>
+ <div className="size-16 shrink-0"><ProductImage src={productPhoto(p)} alt={p.name} iconSize={32}/></div><div className="flex-1"><b>{p.name}</b><p className="text-sm text-slate-500">{p.category} · {formatPrice(p.price)} · {p.stock} in stock</p></div>
  <div className="flex gap-2"><button disabled={busy} onClick={()=>run(async()=>edit(await details(p._id)))}>Edit</button>
  <button className="remove" disabled={busy} onClick={()=>{if(window.confirm('Delete '+p.name+'?'))save(p._id,null)}}>Delete</button></div>
  </article>)}
