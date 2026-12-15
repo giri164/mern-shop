@@ -11,6 +11,7 @@ export default function Login() {
   const { user, login } = useAuth();
   const location = useLocation();
   const redirectTo = location.state?.from?.pathname ?? "/";
+  const registrationComplete = location.state?.registered === true;
 
   const [form, setForm] = useState({ email: "", password: "" });
   const [errors, setErrors] = useState({});
@@ -52,6 +53,12 @@ export default function Login() {
   return (
     <AuthLayout title="Welcome Back" description="Log in to track your orders and check out faster.">
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
+        {registrationComplete && (
+          <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
+            Account created. Please log in.
+          </div>
+        )}
+
         {serverError && (
           <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-danger">
             {serverError}

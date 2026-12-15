@@ -16,8 +16,14 @@ export function AuthProvider({ children }) {
     setUser(null);
   }
   const login = (email, password) => signIn("login", { email, password });
-  const register = (name, email, password) =>
-    signIn("register", { name, email, password });
+  const register = async (name, email, password) => {
+    const { data } = await api.post("/api/auth/register", {
+      name,
+      email,
+      password,
+    });
+    return data;
+  };
   return (
     <Auth.Provider value={{ user, login, register, logout }}>
       {children}

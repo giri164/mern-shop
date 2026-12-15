@@ -1,10 +1,13 @@
 const express = require('express');
 const {
-  placeOrder, payOrder, cancelOrder, getMyOrders, getOrderById, getAllOrders, updateOrderStatus,
+  placeOrder, payOrder, cancelOrder, getMyOrders, getOrderById, getOrderTracking,
+  getAllOrders, updateOrderStatus,
 } = require('../controllers/orderController');
 const { protect, admin } = require('../middleware/authMiddleware');
 
 const router = express.Router();
+
+router.get('/track/:id', getOrderTracking);
 
 router.use(protect); // every order route needs login
 

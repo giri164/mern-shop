@@ -20,6 +20,7 @@ import Cart from "./pages/CartPage";
 import Checkout from "./pages/Checkout";
 import Payment from "./pages/Payment";
 import Orders from "./pages/Orders";
+import TrackOrder from "./pages/TrackOrderPage";
 
 export default function App() {
   const { user, logout } = useAuth();
@@ -86,6 +87,13 @@ export default function App() {
           {user ? (
             <>
               <Link
+                to="/track-order"
+                className="hover:text-primary transition"
+              >
+                Track Order
+              </Link>
+
+              <Link
                 to="/orders"
                 className="hover:text-primary transition"
               >
@@ -139,6 +147,16 @@ export default function App() {
         <Route path="/login" element={<Login />} />
 
         <Route path="/register" element={<Register />} />
+
+        <Route
+          path="/track-order"
+          element={<TrackOrder key={location.pathname} />}
+        />
+
+        <Route
+          path="/track-order/:id"
+          element={<TrackOrder key={location.pathname} />}
+        />
 
         <Route
           path="/product/:id"

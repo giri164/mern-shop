@@ -5,6 +5,11 @@ export const PAYMENT_WINDOW_MS=900000
 export const ORDER_STATUS=Object.fromEntries('PENDING_PAYMENT PAYMENT_FAILED PAID CANCELLED EXPIRED SHIPPED DELIVERED'.split(' ').map(s=>[s,s]))
 const key='shopnest_demo_orders_v2'
 const read=()=>({...JSON.parse(localStorage.getItem('shopnest_demo_orders')||'{}'),...JSON.parse(localStorage.getItem(key)||'{}')})
+function createDemoOrderId(){
+ const bytes=new Uint8Array(12)
+ globalThis.crypto.getRandomValues(bytes)
+ return [...bytes].map(byte=>byte.toString(16).padStart(2,'0')).join('')
+}
 function save(order){
  localStorage.setItem(key,JSON.stringify({...read(),[order.id]:order}))
  return order
@@ -31,12 +36,16 @@ function load(id){
 }
 export async function createOrder({shippingAddress,items}){
  if(!IS_DEMO)return normalizeOrder((await api.post('/api/orders',{shippingAddress})).data)
- const order=save(normalizeOrder({id:'DEMO-'+Date.now(),items,status:'PENDING_PAYMENT',shippingAddress}))
+ const order=save(normalizeOrder({id:createDemoOrderId(),items,status:'PENDING_PAYMENT',shippingAddress}))
  if(preview)await api.delete('/api/cart')
  return order
 }
 export async function getOrder(id,signal){
  return IS_DEMO?load(id):normalizeOrder((await api.get('/api/orders/'+id,{signal})).data)
+}
+export async function trackOrder(id,signal){
+ if(IS_DEMO)return getOrder(id,signal)
+ return normalizeOrder((await api.get('/api/orders/track/'+encodeURIComponent(id),{signal})).data)
 }
 export async function listOrders(){
  if(IS_DEMO)return Object.keys(read()).reverse().map(load)

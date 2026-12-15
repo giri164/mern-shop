@@ -183,6 +183,24 @@ const getOrderById = async (req, res) => {
   res.json(order);
 };
 
+// GET /api/orders/track/:id   public order-status lookup
+const getOrderTracking = async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) {
+    res.status(404);
+    throw new Error('Order not found');
+  }
+
+  const order = await Order.findById(req.params.id)
+    .select('_id status statusHistory createdAt updatedAt')
+    .lean();
+  if (!order) {
+    res.status(404);
+    throw new Error('Order not found');
+  }
+
+  res.json(order);
+};
+
 // GET /api/orders?status=&page=   (admin)
 const getAllOrders = async (req, res) => {
   const { page, limit } = parsePagination(req.query, 20, 100);
@@ -227,5 +245,6 @@ const updateOrderStatus = async (req, res) => {
 };
 
 module.exports = {
-  placeOrder, payOrder, cancelOrder, getMyOrders, getOrderById, getAllOrders, updateOrderStatus,
+  placeOrder, payOrder, cancelOrder, getMyOrders, getOrderById, getOrderTracking,
+  getAllOrders, updateOrderStatus,
 };
