@@ -1,3 +1,4 @@
+import { productPhoto } from "./productPhotos";
 export const formatPrice = (n) =>
   "₹" + Number(n).toLocaleString("en-IN");
 
@@ -8,8 +9,7 @@ export const LOW_STOCK_LIMIT = 5;
 export const getProductStock = (p) =>
   Number(p.stock ?? p.countInStock ?? 0);
 
-export const getProductImage = (p) =>
-  p.image || p.images?.[0];
+export const getProductImage = productPhoto;
 
 export const getShipping = (n) =>
   n && n < FREE_SHIPPING_MIN ? 40 : 0;
