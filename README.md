@@ -148,7 +148,6 @@ The production-ready frontend files are generated inside the `dist/` directory.
 | npm run preview | Preview the production build |
 | npm run lint | Check code quality using ESLint |
 
-See FRONTEND_GUIDE.md for the frontend implementation, component architecture and design decisions.
 
 # MERN Shop: Backend
 
