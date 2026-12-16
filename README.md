@@ -56,3 +56,159 @@ npm run race-test -- <_id of "Stride Limited Edition Sneakers">
 | PUT | /api/orders/:id/status | admin |
 
 See BACKEND_GUIDE.md for the full explanation of every file and the design decisions.
+
+
+
+---
+
+# MERN Shop: Frontend
+
+Frontend application for the MERN e-commerce internship project (React.js, Vite, Tailwind CSS, React Router, Axios and Lucide React).
+
+## Run locally
+
+1. Install Node.js LTS and npm.
+2. Ensure the backend server is running at `http://localhost:5000`.
+3. Open a new terminal:
+
+```bash
+cd client
+npm install
+```
+
+4. Create a `.env` file inside the `client` directory and configure the following:
+
+```env
+VITE_API_URL=http://localhost:5000/api
+VITE_DEMO_MODE=false
+```
+
+5. Start the development server:
+
+```bash
+npm run dev
+```
+
+Open `http://localhost:5173` or the URL displayed in the terminal.
+
+## Technology Stack
+
+| Technology | Purpose |
+| ---------- | ------- |
+| React.js | Component-based user interface |
+| Vite | Development server and production build |
+| Tailwind CSS | Responsive styling |
+| React Router | Client-side navigation and protected routes |
+| Axios | REST API communication |
+| Context API | Authentication and cart state management |
+| Lucide React | UI icons |
+| JavaScript (ES6+) | Application logic |
+
+## Application Modes
+
+| Environment Variable | Mode |
+| -------------------- | ---- |
+| VITE_DEMO_MODE=true | Simulated data for frontend development and testing |
+| VITE_DEMO_MODE=false | Live backend API integration |
+
+Restart the development server after modifying the `.env` file.
+
+## Pages and Features
+
+| Page | Functionality | Access |
+| ---- | ------------- | ------ |
+| Home | Product listing, search, category filtering and pagination | Anyone |
+| Product Details | Product information, images, stock availability, ratings and reviews | Anyone |
+| Login | User and admin authentication | Anyone |
+| Register | New user registration and form validation | Anyone |
+| Cart | Add, update and remove products, quantity management and price calculation | Logged in |
+| Checkout | Shipping address, order summary and order placement | Logged in |
+| Payment | Mock payment, countdown timer, failure handling and retry | Order owner |
+| My Orders | Order history and purchase details | Logged in |
+| Order Details | Order tracking, status and cancellation | Owner or admin |
+| Admin Products | Create, update, delete products and manage inventory | Admin |
+| Admin Orders | View, filter and update customer orders | Admin |
+
+## Functional Requirements
+
+- Product search by title or name.
+- Category-based filtering and pagination.
+- Product details, ratings and customer reviews.
+- User registration and authentication.
+- Shopping cart and quantity management.
+- Checkout and shipping address validation.
+- Simulated payment with retry and cancellation.
+- Order history and status tracking.
+- Limited-stock product handling.
+- Role-based admin access.
+- Product and inventory management.
+- Customer order management.
+
+## Performance and Usability
+
+- Debounced product search to reduce unnecessary API requests.
+- Pagination for efficient product rendering.
+- Reusable React components.
+- Responsive layouts for desktop and mobile devices.
+- Loading indicators and error handling.
+- Client-side form validation.
+- Protected routes for authenticated users and administrators.
+- Prevention of duplicate submissions during pending requests.
+
+## Product Images
+
+Product images are stored locally as static assets.
+
+| Location | Purpose |
+| -------- | ------- |
+| public/shopnest-products/ | Product image storage |
+| src/utils/productPhotos.js | Product-to-image mapping |
+| src/utils/helpers.js | Image retrieval and utility functions |
+
+The `getProductImage()` helper retrieves the corresponding product image for displaying across the application.
+
+## Limited-Stock Handling
+
+- Displays available product quantities.
+- Restricts quantity selection based on available stock.
+- Disables purchasing for out-of-stock products.
+- Displays a 15-minute payment countdown.
+- Handles payment failures, retries and order cancellations.
+- Relies on backend inventory validation to prevent overselling.
+
+## Frontend Testing
+
+With both frontend and backend servers running:
+
+1. Log in using the seeded customer account.
+2. Search for a product and apply category filters.
+3. Open product details and verify stock availability.
+4. Add products to the cart and update quantities.
+5. Proceed to checkout and enter shipping details.
+6. Simulate payment failure and retry payment.
+7. Verify the placed order in My Orders.
+8. Log in using the admin account.
+9. Verify product creation, editing and inventory management.
+10. Update the order status and verify the changes from the customer account.
+
+## Production Build
+
+```bash
+cd client
+npm run build
+npm run preview
+```
+
+The production-ready frontend files are generated inside the `dist/` directory.
+
+## Frontend Scripts
+
+| Command | Description |
+| ------- | ----------- |
+| npm install | Install dependencies |
+| npm run dev | Start the development server |
+| npm run build | Generate the production build |
+| npm run preview | Preview the production build |
+| npm run lint | Check code quality using ESLint |
+
+See FRONTEND_GUIDE.md for the frontend implementation, component architecture and design decisions.
