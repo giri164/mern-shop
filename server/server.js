@@ -15,14 +15,13 @@ const { startExpiredOrderJob } = require('./jobs/releaseExpiredOrders');
 
 const app = express();
 
-app.set('trust proxy', 1); // needed on Render so rate limiting sees real user IPs
+app.set('trust proxy', 1); 
 app.use(helmet());
 app.use(compression());
 app.use(cors({ origin: (process.env.CLIENT_URL || 'http://localhost:5173').split(',').map((u) => u.trim()) }));
 app.use(express.json({ limit: '100kb' }));
-app.use(morgan(process.env.NODE_ENV === 'production' ? 'tiny' : 'dev')); // logs response time in ms
+app.use(morgan(process.env.NODE_ENV === 'production' ? 'tiny' : 'dev')); 
 
-// Max 1000 requests per 15 minutes per IP
 app.use('/api', rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 1000,

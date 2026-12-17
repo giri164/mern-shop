@@ -21,16 +21,16 @@ const seed = async () => {
     Order.deleteMany(), Cart.deleteMany(), Review.deleteMany(),
     Product.deleteMany(), User.deleteMany(),
   ]);
-  // Make sure all indexes (text search, unique, etc.) exist
+  
   await Promise.all([User, Product, Review, Cart, Order].map((model) => model.syncIndexes()));
 
-  // User.create (not insertMany) so the password gets hashed
+  
   const admin = await User.create({ name: 'Admin', email: 'admin@shop.com', password: 'admin123', isAdmin: true });
   const user = await User.create({ name: 'Test User', email: 'user@shop.com', password: 'user123' });
 
   const created = await Product.insertMany(products);
 
-  // A few sample reviews so product pages aren't empty
+  
   for (const [i, product] of created.slice(0, 6).entries()) {
     for (const [j, reviewer] of [admin, user].entries()) {
       const sample = sampleReviews[(i + j) % sampleReviews.length];

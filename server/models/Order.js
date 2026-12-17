@@ -25,6 +25,8 @@ const orderSchema = new mongoose.Schema(
     user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     items: { type: [orderItemSchema], required: true },
     shippingAddress: {
+      fullName: { type: String, default: '' },
+      phone: { type: String, default: '' },
       address: { type: String, required: true },
       city: { type: String, required: true },
       postalCode: { type: String, required: true },

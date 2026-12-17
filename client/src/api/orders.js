@@ -73,6 +73,14 @@ export async function payOrder(id,{method,simulateFailure}){
  if((status??(await getOrder(id)).status)!=='PAID')throw Error('Payment not confirmed. Check My Orders.')
  return data
 }
+export async function createRazorpayOrder(id){
+ const {data}=await api.post('/api/orders/'+id+'/razorpay/create')
+ return data
+}
+export async function verifyRazorpayPayment(id,payment){
+ const {data}=await api.post('/api/orders/'+id+'/razorpay/verify',payment)
+ return data
+}
 export async function cancelOrder(id){
  if(IS_DEMO){
    const order=load(id)

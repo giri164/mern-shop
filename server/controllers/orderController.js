@@ -1,5 +1,6 @@
 const crypto = require('crypto');
 const mongoose = require('mongoose');
+const Razorpay = require('razorpay');
 const Order = require('../models/Order');
 const Product = require('../models/Product');
 const Cart = require('../models/Cart');
@@ -18,11 +19,103 @@ const assertOwnerOrAdmin = (order, user, res) => {
   }
 };
 
+const getRazorpay = () => {
+  if (!process.env.RAZORPAY_KEY_ID || !process.env.RAZORPAY_KEY_SECRET) {
+    throw new Error('Razorpay is not configured. Add RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET to the server environment.');
+  }
+  return new Razorpay({
+    key_id: process.env.RAZORPAY_KEY_ID,
+    key_secret: process.env.RAZORPAY_KEY_SECRET,
+  });
+};
+
+// POST /api/orders/:id/razorpay/create
+const createRazorpayOrder = async (req, res) => {
+  const order = await Order.findById(req.params.id);
+  if (!order) {
+    res.status(404);
+    throw new Error('Order not found');
+  }
+  if (!order.user.equals(req.user._id)) {
+    res.status(403);
+    throw new Error('You can only pay for your own orders');
+  }
+  if (order.status !== PENDING_PAYMENT) {
+    res.status(400);
+    throw new Error(`Order is already ${order.status}`);
+  }
+  if (order.expiresAt <= new Date()) {
+    res.status(400);
+    throw new Error('Payment time expired. Please place a new order.');
+  }
+
+  const razorpay = getRazorpay();
+  const razorpayOrder = await razorpay.orders.create({
+    amount: Math.round(order.totalPrice * 100),
+    currency: 'INR',
+    receipt: `order_${order._id}`,
+    notes: { orderId: String(order._id), userId: String(req.user._id) },
+  });
+
+  res.json({
+    keyId: process.env.RAZORPAY_KEY_ID,
+    razorpayOrderId: razorpayOrder.id,
+    amount: razorpayOrder.amount,
+    currency: razorpayOrder.currency,
+  });
+};
+
+// POST /api/orders/:id/razorpay/verify
+const verifyRazorpayPayment = async (req, res) => {
+  const { razorpay_payment_id: paymentId, razorpay_order_id: razorpayOrderId, razorpay_signature: signature } = req.body || {};
+  if (!paymentId || !razorpayOrderId || !signature) {
+    res.status(400);
+    throw new Error('Missing Razorpay payment details');
+  }
+  if (!process.env.RAZORPAY_KEY_SECRET) {
+    res.status(500);
+    throw new Error('Razorpay is not configured');
+  }
+
+  const expectedSignature = crypto.createHmac('sha256', process.env.RAZORPAY_KEY_SECRET)
+    .update(`${razorpayOrderId}|${paymentId}`)
+    .digest('hex');
+  if (Buffer.from(expectedSignature).length !== Buffer.from(signature).length ||
+      !crypto.timingSafeEqual(Buffer.from(expectedSignature), Buffer.from(signature))) {
+    res.status(400);
+    throw new Error('Razorpay payment verification failed');
+  }
+
+  const order = await Order.findById(req.params.id);
+  if (!order) {
+    res.status(404);
+    throw new Error('Order not found');
+  }
+  if (!order.user.equals(req.user._id)) {
+    res.status(403);
+    throw new Error('You can only pay for your own orders');
+  }
+
+  const paid = await Order.findOneAndUpdate(
+    { _id: order._id, status: PENDING_PAYMENT, expiresAt: { $gt: new Date() } },
+    {
+      $set: { status: PAID, payment: { method: 'RAZORPAY', transactionId: paymentId, paidAt: new Date() } },
+      $push: { statusHistory: { status: PAID, at: new Date() } },
+    },
+    { returnDocument: 'after' }
+  );
+  if (!paid) {
+    res.status(409);
+    throw new Error('Order was already paid, cancelled or expired.');
+  }
+  res.json(paid);
+};
+
 // POST /api/orders   body: { shippingAddress: { address, city, postalCode, country } }
 // Checkout: turns the cart into an order and RESERVES the stock.   (FR4, FR6)
 const placeOrder = async (req, res) => {
   const addr = (req.body || {}).shippingAddress || {};
-  const fields = ['address', 'city', 'postalCode', 'country'];
+  const fields = ['fullName', 'phone', 'address', 'city', 'postalCode', 'country'];
   if (fields.some((f) => typeof addr[f] !== 'string' || !addr[f].trim())) {
     res.status(400);
     throw new Error('Full shipping address is required (address, city, postalCode, country)');
@@ -245,6 +338,6 @@ const updateOrderStatus = async (req, res) => {
 };
 
 module.exports = {
-  placeOrder, payOrder, cancelOrder, getMyOrders, getOrderById, getOrderTracking,
+  placeOrder, payOrder, createRazorpayOrder, verifyRazorpayPayment, cancelOrder, getMyOrders, getOrderById, getOrderTracking,
   getAllOrders, updateOrderStatus,
 };
