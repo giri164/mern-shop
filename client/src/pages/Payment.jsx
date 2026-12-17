@@ -11,6 +11,38 @@ function DemoQR({order}) {
     <path d={path} fill="#111827"/>
   </svg>
 }
+function RazorpayPaymentQR({order}) {
+  const amount = Number(order.total).toFixed(2);
+  const params = new URLSearchParams({
+    pa: "chundurugiriven482796.rzp@rxairtel",
+    pn: "CHUNDURU GIRI VENKATESWARA RAO",
+    am: amount,
+    cu: "INR",
+    tn: `Payment for ShopNest order ${order.id}`,
+  });
+  const qr = new QRCode(0, 1);
+  qr.addData(`upi://pay?${params.toString()}`);
+  qr.make();
+  const n = qr.getModuleCount();
+  let path = "";
+  for (let y = 0; y < n; y++) {
+    for (let x = 0; x < n; x++) {
+      if (qr.isDark(y, x)) path += `M${x} ${y}h1v1h-1z`;
+    }
+  }
+  return (
+    <svg
+      className="mx-auto mt-4 w-64 max-w-full"
+      role="img"
+      aria-label={`UPI payment QR for ${amount} rupees`}
+      viewBox={`-4 -4 ${n + 8} ${n + 8}`}
+      shapeRendering="crispEdges"
+    >
+      <rect x="-4" y="-4" width={n + 8} height={n + 8} fill="white"/>
+      <path d={path} fill="#111827"/>
+    </svg>
+  );
+}
 import { useEffect, useRef, useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { isCancel } from "axios";
@@ -437,13 +469,9 @@ export default function Payment() {
                   </>
                 ) : (
                   <>
-                    <img
-                      src="/razorpay-qr.jpeg"
-                      alt="Razorpay UPI QR code"
-                      className="mx-auto mt-4 max-h-[520px] w-auto max-w-full rounded-xl"
-                    />
+                    <RazorpayPaymentQR order={order}/>
                     <p className="mt-3 text-sm text-slate-600">
-                      Scan with any UPI app, or use <strong>Open Razorpay</strong> to pay by UPI, card, net banking or wallet.
+                      Scan with any UPI app to pay exactly <strong>{formatPrice(order.total)}</strong>, or use <strong>Open Razorpay</strong> to pay by UPI, card, net banking or wallet.
                     </p>
                   </>
                 )}
