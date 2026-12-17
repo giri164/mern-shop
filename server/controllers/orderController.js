@@ -50,13 +50,30 @@ const createRazorpayOrder = async (req, res) => {
     throw new Error('Payment time expired. Please place a new order.');
   }
 
-  const razorpay = getRazorpay();
-  const razorpayOrder = await razorpay.orders.create({
-    amount: Math.round(order.totalPrice * 100),
-    currency: 'INR',
-    receipt: `order_${order._id}`,
-    notes: { orderId: String(order._id), userId: String(req.user._id) },
-  });
+  const amount = Math.round(order.totalPrice * 100);
+  if (!Number.isFinite(amount) || amount < 100) {
+    res.status(400);
+    throw new Error('Razorpay minimum payment amount is 100 paise');
+  }
+
+  let razorpayOrder;
+  try {
+    const razorpay = getRazorpay();
+    razorpayOrder = await razorpay.orders.create({
+      amount,
+      currency: 'INR',
+      receipt: `order_${order._id}`,
+      notes: { orderId: String(order._id), userId: String(req.user._id) },
+    });
+  } catch (err) {
+    const statusCode = err.statusCode || err.status;
+    if (statusCode === 401) {
+      res.status(401);
+      throw new Error('Razorpay authentication failed');
+    }
+    res.status(500);
+    throw new Error('Unable to create Razorpay order');
+  }
   order.payment = {
     ...(order.payment?.toObject?.() || order.payment || {}),
     razorpayOrderId: razorpayOrder.id,

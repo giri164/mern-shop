@@ -233,7 +233,7 @@ Code: WELCOME10
 
 ## Production security and deployment
 
-Copy `server/.env.example` to `server/.env` for local development. Never commit `.env` or `.env.*` files. Backend-only variables include `MONGO_URI`, `JWT_SECRET`, `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `CLIENT_URL`, and `NODE_ENV`. The frontend should receive only `VITE_API_URL` and `VITE_DEMO_MODE`; never place secrets in `VITE_*` variables.
+Copy `server/.env.example` to `server/.env` for local development. Never commit `.env` or `.env.*` files. Backend-only variables include `MONGO_URI`, `JWT_SECRET`, `RAZORPAY_KEY_SECRET`, `CLIENT_URL`, and `NODE_ENV`. `RAZORPAY_KEY_ID` may be used by the backend and optionally exposed to Vite as `VITE_RAZORPAY_KEY_ID`; never place `RAZORPAY_KEY_SECRET` in a `VITE_*` variable.
 
 Use an allowlisted comma-separated `CLIENT_URL` value in production, set `NODE_ENV=production`, and set `TRUST_PROXY=true` only when the backend is behind one trusted proxy or load balancer. MongoDB must use a restricted database user and IP/network allowlist. Razorpay mock payments are disabled in production.
 

@@ -436,7 +436,16 @@ export default function Payment() {
                     <p className="text-sm text-slate-600">Demo preview only. No payment or transfer will occur.</p>
                   </>
                 ) : (
-                  <p className="mt-2 text-sm text-slate-600">Continue to Razorpay to choose UPI, card, net banking or wallet.</p>
+                  <>
+                    <img
+                      src="/razorpay-qr.jpeg"
+                      alt="Razorpay UPI QR code"
+                      className="mx-auto mt-4 max-h-[520px] w-auto max-w-full rounded-xl"
+                    />
+                    <p className="mt-3 text-sm text-slate-600">
+                      Scan with any UPI app, or use <strong>Open Razorpay</strong> to pay by UPI, card, net banking or wallet.
+                    </p>
+                  </>
                 )}
               </section>
             )}
