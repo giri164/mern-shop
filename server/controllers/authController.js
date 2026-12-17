@@ -17,14 +17,23 @@ const register = async (req, res) => {
     res.status(400);
     throw new Error('Name, email and password are required');
   }
-  if (typeof password !== 'string' || password.length < 6) {
+  if (typeof name !== 'string' || name.trim().length < 2 || name.trim().length > 100) {
     res.status(400);
-    throw new Error('Password must be at least 6 characters');
+    throw new Error('Name must be between 2 and 100 characters');
+  }
+  if (typeof email !== 'string' || email.trim().length > 254 ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+    res.status(400);
+    throw new Error('Enter a valid email address');
+  }
+  if (typeof password !== 'string' || password.length < 6 || password.length > 72) {
+    res.status(400);
+    throw new Error('Password must be between 6 and 72 characters');
   }
 
   const exists = await User.findOne({ email: String(email).toLowerCase() });
   if (exists) {
-    res.status(400);
+    res.status(409);
     throw new Error('Email already registered');
   }
 
@@ -39,6 +48,11 @@ const login = async (req, res) => {
   if (!email || !password) {
     res.status(400);
     throw new Error('Email and password are required');
+  }
+  if (typeof email !== 'string' || typeof password !== 'string' ||
+      email.trim().length > 254 || password.length > 72) {
+    res.status(400);
+    throw new Error('Invalid login details');
   }
 
   const user = await User.findOne({ email: String(email).toLowerCase() });

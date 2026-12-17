@@ -2,15 +2,57 @@ import products from "./catalog.json";
 try {
   const saved=JSON.parse(localStorage.getItem("shopnest_admin_products"))
   if(Array.isArray(saved))products.splice(0,products.length,...saved)
-} catch {}
+} catch {
+  // Ignore stale or malformed demo admin data.
+}
 let cart = products.length ? [{ product: products[0], qty: 1 }] : [];
+let wishlist = [];
+let recent = [];
 const reviews = {};
 export default async function demo(config) {
   const [, , resource, id, sub] = config.url.split("/");
   const body = JSON.parse(config.data || "{}");
   const { search = "", category, page = 1, limit = 8 } = config.params || {};
   let data;
-  if (resource === "auth" && id === "login" && body.email?.trim().toLowerCase() === "admin@example.com")
+  if (resource === "admin" && id === "analytics") {
+    data = {
+      metrics: { totalSales: 0, totalOrders: 0, averageOrderValue: 0, totalCustomers: 0 },
+      trend: [],
+      topProducts: [],
+      categories: [],
+    };
+  } else if (resource === "admin" && id === "inventory") {
+    if (config.method === "put" && sub) {
+      const product = products.find((p) => p._id === sub);
+      if (product) product.stock = Number(body.stock);
+    }
+    data = { threshold: 5, lowStockCount: 0, outOfStockCount: 0, products: products.map((p) => ({ ...p, lowStock: p.stock <= 5, outOfStock: p.stock <= 0, variants: p.variants || [] })) };
+  } else if (resource === "admin" && id === "customers") {
+    data = { customers: [], page: 1, pages: 1, total: 0 };
+  } else if (resource === "wishlist") {
+    if (config.method === "post" && id) {
+      const product = products.find((p) => p._id === id);
+      if (product && !wishlist.some((p) => p._id === id)) wishlist.push(product);
+    }
+    if (config.method === "delete" && id) wishlist = wishlist.filter((p) => p._id !== id);
+    data = { products: wishlist };
+  } else if (resource === "recent") {
+    if (id) {
+      const product = products.find((p) => p._id === id);
+      if (product) recent = [product, ...recent.filter((p) => p._id !== id)].slice(0, 12);
+    }
+    if (id === "sync") {
+      const ids = body.productIds || [];
+      recent = ids.map((productId) => products.find((p) => p._id === productId)).filter(Boolean);
+    }
+    data = { products: recent };
+  } else if (resource === "coupons" && id === "validate") {
+    const code = String(body.code || "").toUpperCase();
+    if (code !== "WELCOME10") throw Object.assign(new Error("Coupon not found"), { response: { status: 404 } });
+    const subtotal = Number(body.subtotal || 0);
+    if (subtotal < 500) throw Object.assign(new Error("Minimum order value is ₹500"), { response: { status: 400 } });
+    data = { code, type: "PERCENT", value: 10, discount: Math.min(subtotal * 0.1, 2000) };
+  } else if (resource === "auth" && id === "login" && body.email?.trim().toLowerCase() === "admin@example.com")
     data = { name:"Demo admin", _id:"demo-admin", isAdmin:true }
   else if (resource === "auth") data = { name: "Demo shopper", _id: "demo" };
   else if (resource === "cart") {

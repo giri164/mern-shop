@@ -6,6 +6,9 @@ const Product = require('../models/Product');
 const Review = require('../models/Review');
 const Cart = require('../models/Cart');
 const Order = require('../models/Order');
+const Coupon = require('../models/Coupon');
+const Wishlist = require('../models/Wishlist');
+const RecentView = require('../models/RecentView');
 const products = require('./products');
 
 const sampleReviews = [
@@ -19,16 +22,25 @@ const seed = async () => {
 
   await Promise.all([
     Order.deleteMany(), Cart.deleteMany(), Review.deleteMany(),
-    Product.deleteMany(), User.deleteMany(),
+    Product.deleteMany(), User.deleteMany(), Coupon.deleteMany(), Wishlist.deleteMany(), RecentView.deleteMany(),
   ]);
   
-  await Promise.all([User, Product, Review, Cart, Order].map((model) => model.syncIndexes()));
+  await Promise.all([User, Product, Review, Cart, Order, Coupon, Wishlist, RecentView].map((model) => model.syncIndexes()));
 
   
   const admin = await User.create({ name: 'Admin', email: 'admin@shop.com', password: 'admin123', isAdmin: true });
   const user = await User.create({ name: 'Test User', email: 'user@shop.com', password: 'user123' });
 
   const created = await Product.insertMany(products);
+  await Coupon.create({
+    code: 'WELCOME10',
+    type: 'PERCENT',
+    value: 10,
+    minOrderValue: 500,
+    maxDiscount: 2000,
+    usageLimit: 100,
+    expiresAt: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000),
+  });
 
   
   for (const [i, product] of created.slice(0, 6).entries()) {

@@ -20,9 +20,9 @@ export async function changeProduct(id,data){
   else {catalog[i].stock=0;catalog.splice(i,1)}
   localStorage.setItem('shopnest_admin_products',JSON.stringify(catalog))
 }
-export async function orders(status,page){
+export async function orders(status,page,filters={}){
   if(!preview){
-    const {data}=await api.get('/api/orders',{params:{page,status:status||undefined}})
+    const {data}=await api.get('/api/orders',{params:{page,status:status||undefined,search:filters.search||undefined,start:filters.start||undefined,end:filters.end||undefined}})
     return {...data,orders:data.orders.map(normalizeOrder)}
   }
   const all=(await listOrders()).filter(o=>!status||o.status===status)
@@ -32,7 +32,7 @@ export async function transition(id,status){
   if(status==='CANCELLED')return cancelOrder(id)
   if(!preview)return api.put('/api/orders/'+id+'/status',{status})
   const order=(await listOrders()).find(o=>o.id===id)
-  if(!order||({PAID:'SHIPPED',SHIPPED:'DELIVERED'})[order.status]!==status)throw Error('Order changed. Refresh the page.')
+  if(!order||({PAID:'PROCESSING',PROCESSING:'SHIPPED',SHIPPED:'DELIVERED'})[order.status]!==status)throw Error('Order changed. Refresh the page.')
   const key='shopnest_demo_orders_v2'
   const all=JSON.parse(localStorage.getItem(key)||'{}')
   all[id]={...order,status,statusHistory:[...(order.statusHistory||[]),{status,at:new Date().toISOString()}]}

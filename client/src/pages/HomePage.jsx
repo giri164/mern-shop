@@ -16,6 +16,7 @@ import {
 import api from "../api/axios";
 import ProductCard from "../components/ProductCard";
 import Pagination from "../components/Pagination";
+import { useAuth } from "../context/AuthContext";
 
 const PAGE_SIZE = 8; // 2 rows on the 4-column layout
 
@@ -46,16 +47,23 @@ function ProductSkeleton() {
 }
 
 export default function Home() {
+  const { user } = useAuth();
   // search, category and page live in the URL so the back button and shared links work
   const [searchParams, setSearchParams] = useSearchParams();
   const search = searchParams.get("search") ?? "";
   const category = searchParams.get("category") ?? "";
   const page = Number(searchParams.get("page")) || 1;
+  const sort = searchParams.get("sort") ?? "newest";
+  const minPrice = searchParams.get("minPrice") ?? "";
+  const maxPrice = searchParams.get("maxPrice") ?? "";
+  const rating = searchParams.get("rating") ?? "";
+  const inStock = searchParams.get("inStock") === "true";
 
   const [products, setProducts] = useState([]);
   const [totalPages, setTotalPages] = useState(1);
   const [status, setStatus] = useState("loading"); // loading | ready | error
   const [retryCount, setRetryCount] = useState(0);
+  const [recent, setRecent] = useState([]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -68,6 +76,11 @@ export default function Home() {
           category: category || undefined,
           page,
           limit: PAGE_SIZE,
+          sort,
+          minPrice: minPrice || undefined,
+          maxPrice: maxPrice || undefined,
+          rating: rating || undefined,
+          inStock: inStock ? "true" : undefined,
         },
         signal: controller.signal,
       })
@@ -84,7 +97,33 @@ export default function Home() {
       });
 
     return () => controller.abort();
-  }, [search, category, page, retryCount]);
+  }, [search, category, page, sort, minPrice, maxPrice, rating, inStock, retryCount]);
+
+  useEffect(() => {
+    let active = true;
+    const loadRecent = async () => {
+      try {
+        if (user) {
+          let ids = [];
+          try { ids = JSON.parse(localStorage.getItem("shopnest_recent") || "[]"); } catch {}
+          if (ids.length) await api.post("/api/recent/sync", { productIds: ids });
+          const { data } = await api.get("/api/recent");
+          if (active) setRecent(data.products || []);
+        } else {
+          let ids = [];
+          try { ids = JSON.parse(localStorage.getItem("shopnest_recent") || "[]"); } catch {}
+          const responses = await Promise.all(ids.slice(0, 8).map((id) =>
+            api.get(`/api/products/${id}`).then(({ data }) => data.product ?? data).catch(() => null)
+          ));
+          if (active) setRecent(responses.filter(Boolean));
+        }
+      } catch {
+        if (active) setRecent([]);
+      }
+    };
+    loadRecent();
+    return () => { active = false; };
+  }, [user]);
 
   function updateParams(changes) {
     const next = new URLSearchParams(searchParams);
@@ -102,7 +141,7 @@ export default function Home() {
     document.getElementById("products")?.scrollIntoView({ behavior: "smooth" });
   }
 
-  const hasFilters = Boolean(search || category);
+  const hasFilters = Boolean(search || category || sort !== "newest" || minPrice || maxPrice || rating || inStock);
   const heading = search ? `Results for "${search}"` : category || "All products";
 
   return (
@@ -152,6 +191,47 @@ export default function Home() {
           })}
         </div>
       </section>
+
+      <section className="mt-6 grid gap-3 rounded-xl bg-white p-4 shadow-card sm:grid-cols-2 lg:grid-cols-5" aria-label="Product filters">
+        <label className="text-xs font-semibold text-slate-600">Sort
+          <select className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" value={sort} onChange={(e) => updateParams({ sort: e.target.value === "newest" ? "" : e.target.value })}>
+            <option value="newest">Newest</option>
+            <option value="priceAsc">Price: low to high</option>
+            <option value="priceDesc">Price: high to low</option>
+            <option value="rating">Highest rated</option>
+            <option value="popularity">Most reviewed</option>
+          </select>
+        </label>
+        <label className="text-xs font-semibold text-slate-600">Min price
+          <input type="number" min="0" className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" value={minPrice} onChange={(e) => updateParams({ minPrice: e.target.value })}/>
+        </label>
+        <label className="text-xs font-semibold text-slate-600">Max price
+          <input type="number" min="0" className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" value={maxPrice} onChange={(e) => updateParams({ maxPrice: e.target.value })}/>
+        </label>
+        <label className="text-xs font-semibold text-slate-600">Minimum rating
+          <select className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" value={rating} onChange={(e) => updateParams({ rating: e.target.value })}>
+            <option value="">Any rating</option>
+            <option value="3">3 stars+</option>
+            <option value="4">4 stars+</option>
+            <option value="4.5">4.5 stars+</option>
+          </select>
+        </label>
+        <label className="flex items-center gap-2 self-end rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium">
+          <input type="checkbox" checked={inStock} onChange={(e) => updateParams({ inStock: e.target.checked ? "true" : "" })}/>
+          In stock only
+        </label>
+      </section>
+
+      {recent.length > 0 && (
+        <section className="mt-10" aria-labelledby="recent-heading">
+          <h2 id="recent-heading" className="mb-4 text-xl font-bold text-secondary">Recently viewed</h2>
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
+            {recent.slice(0, 6).map((product) => (
+              <ProductCard key={product._id ?? product.id} product={product}/>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Products */}
       <section id="products" className="mt-10 scroll-mt-24">

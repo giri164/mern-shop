@@ -27,7 +27,15 @@ const cancelAndRestock = async (orderId, allowedStatuses) => {
       if (!cancelled) return; // status already changed, nothing to do
 
       for (const item of cancelled.items) {
-        await Product.updateOne({ _id: item.product }, { $inc: { stock: item.qty } }, { session });
+        if (item.variantSku) {
+          await Product.updateOne(
+            { _id: item.product, 'variants.sku': item.variantSku },
+            { $inc: { 'variants.$.stock': item.qty } },
+            { session }
+          );
+        } else {
+          await Product.updateOne({ _id: item.product }, { $inc: { stock: item.qty } }, { session });
+        }
       }
     }, TXN_OPTIONS);
   } finally {

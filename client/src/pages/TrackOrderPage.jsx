@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { trackOrder } from "../api/orders";
+import { getErrorMessage } from "../utils/helpers";
 
 const statusLabel = (status) =>
   String(status || "").replaceAll("_", " ");
@@ -11,21 +12,22 @@ export default function TrackOrder() {
   const [orderId, setOrderId] = useState(routeId || "");
   const [order, setOrder] = useState(null);
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     if (!routeId) return;
 
     const controller = new AbortController();
+    setLoading(true);
+    setError("");
+    setOrder(null);
     trackOrder(routeId, controller.signal)
-      .then(setOrder)
+      .then((data) => { setOrder(data); setLoading(false); })
       .catch((err) => {
         if (err.name !== "CanceledError") {
-          setError(
-            err.response?.data?.message ||
-              err.message ||
-              "Order not found."
-          );
+          setError(getErrorMessage(err, "Order not found."));
         }
+        setLoading(false);
       });
 
     return () => controller.abort();
@@ -56,7 +58,7 @@ export default function TrackOrder() {
         Enter your order ID to view its current status.
       </p>
 
-      <form onSubmit={handleSubmit} className="mt-6 flex gap-3">
+      <form onSubmit={handleSubmit} noValidate className="mt-6 flex flex-col gap-3 sm:flex-row">
         <input
           value={orderId}
           onChange={(e) => setOrderId(e.target.value)}
@@ -66,7 +68,8 @@ export default function TrackOrder() {
         />
         <button
           type="submit"
-          className="rounded-xl bg-primary px-5 py-3 font-semibold text-white hover:bg-primary-dark"
+          disabled={loading}
+          className="rounded-xl bg-primary px-5 py-3 font-semibold text-white hover:bg-primary-dark disabled:opacity-50"
         >
           Track
         </button>
@@ -78,8 +81,11 @@ export default function TrackOrder() {
         </p>
       )}
 
-      {routeId && !error && order?.id !== routeId && (
-        <p className="mt-5 text-slate-500">Loading order…</p>
+      {loading && (
+        <div role="status" className="mt-5 animate-pulse rounded-xl bg-white p-6 shadow-card">
+          <div className="h-5 w-1/3 rounded bg-slate-200"/>
+          <div className="mt-5 h-24 rounded bg-slate-100"/>
+        </div>
       )}
 
       {order && (

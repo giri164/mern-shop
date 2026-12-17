@@ -4,13 +4,14 @@ const Razorpay = require('razorpay');
 const Order = require('../models/Order');
 const Product = require('../models/Product');
 const Cart = require('../models/Cart');
+const Coupon = require('../models/Coupon');
 const { TXN_OPTIONS, cancelAndRestock } = require('../services/orderService');
 const {
   ORDER_STATUS, PAYMENT_METHODS, PAYMENT_WINDOW_MINUTES, FREE_SHIPPING_MIN, SHIPPING_FEE,
 } = require('../utils/constants');
 const { round2, parsePagination } = require('../utils/helpers');
 
-const { PENDING_PAYMENT, PAID, SHIPPED, DELIVERED } = ORDER_STATUS;
+const { PENDING_PAYMENT, PAID, PROCESSING, SHIPPED, DELIVERED } = ORDER_STATUS;
 
 const assertOwnerOrAdmin = (order, user, res) => {
   if (!user.isAdmin && !order.user.equals(user._id)) {
@@ -56,6 +57,11 @@ const createRazorpayOrder = async (req, res) => {
     receipt: `order_${order._id}`,
     notes: { orderId: String(order._id), userId: String(req.user._id) },
   });
+  order.payment = {
+    ...(order.payment?.toObject?.() || order.payment || {}),
+    razorpayOrderId: razorpayOrder.id,
+  };
+  await order.save();
 
   res.json({
     keyId: process.env.RAZORPAY_KEY_ID,
@@ -76,6 +82,19 @@ const verifyRazorpayPayment = async (req, res) => {
     res.status(500);
     throw new Error('Razorpay is not configured');
   }
+  const order = await Order.findById(req.params.id);
+  if (!order) {
+    res.status(404);
+    throw new Error('Order not found');
+  }
+  if (!order.user.equals(req.user._id)) {
+    res.status(403);
+    throw new Error('You can only verify your own payment');
+  }
+  if (order.payment?.razorpayOrderId !== razorpayOrderId) {
+    res.status(400);
+    throw new Error('Razorpay order does not belong to this order');
+  }
 
   const expectedSignature = crypto.createHmac('sha256', process.env.RAZORPAY_KEY_SECRET)
     .update(`${razorpayOrderId}|${paymentId}`)
@@ -86,15 +105,6 @@ const verifyRazorpayPayment = async (req, res) => {
     throw new Error('Razorpay payment verification failed');
   }
 
-  const order = await Order.findById(req.params.id);
-  if (!order) {
-    res.status(404);
-    throw new Error('Order not found');
-  }
-  if (!order.user.equals(req.user._id)) {
-    res.status(403);
-    throw new Error('You can only pay for your own orders');
-  }
 
   const paid = await Order.findOneAndUpdate(
     { _id: order._id, status: PENDING_PAYMENT, expiresAt: { $gt: new Date() } },
@@ -115,6 +125,7 @@ const verifyRazorpayPayment = async (req, res) => {
 // Checkout: turns the cart into an order and RESERVES the stock.   (FR4, FR6)
 const placeOrder = async (req, res) => {
   const addr = (req.body || {}).shippingAddress || {};
+  const couponCode = String((req.body || {}).couponCode || '').trim().toUpperCase();
   const fields = ['fullName', 'phone', 'address', 'city', 'postalCode', 'country'];
   if (fields.some((f) => typeof addr[f] !== 'string' || !addr[f].trim())) {
     res.status(400);
@@ -139,27 +150,81 @@ const placeOrder = async (req, res) => {
       let itemsPrice = 0;
 
       for (const item of cart.items) {
-        // ATOMIC: only reduce stock if enough is left. Stock can never go below 0.
-        const product = await Product.findOneAndUpdate(
-          { _id: item.product, stock: { $gte: item.qty } },
-          { $inc: { stock: -item.qty } },
-          { returnDocument: 'after', session }
-        );
+        let product;
+        let unitPrice;
+        let variantName = '';
+        if (item.variantSku) {
+          product = await Product.findOneAndUpdate(
+            { _id: item.product, 'variants.sku': item.variantSku, 'variants.stock': { $gte: item.qty } },
+            { $inc: { 'variants.$.stock': -item.qty } },
+            { returnDocument: 'after', session }
+          );
+          if (product) {
+            const variant = product.variants.find((v) => v.sku === item.variantSku);
+            unitPrice = variant?.price ?? product.price;
+            variantName = variant?.name || `${variant?.color || ''} ${variant?.size || ''}`.trim();
+          }
+        } else {
+          product = await Product.findOneAndUpdate(
+            { _id: item.product, stock: { $gte: item.qty } },
+            { $inc: { stock: -item.qty } },
+            { returnDocument: 'after', session }
+          );
+          unitPrice = product?.price;
+        }
 
         if (!product) {
           const current = await Product.findById(item.product).session(session);
           res.status(409);
+          if (item.variantSku && current) {
+            const variant = current.variants.find((v) => v.sku === item.variantSku);
+            throw new Error(variant ? `Only ${variant.stock} available for ${current.name}.` : 'This variant is no longer available.');
+          }
           throw new Error(current
             ? `Only ${current.stock} left of ${current.name}. Please update your cart.`
             : 'A product in your cart is no longer available');
         }
 
         // Price comes from the DATABASE, never from the frontend
-        items.push({ product: product._id, name: product.name, image: product.image, price: product.price, qty: item.qty });
-        itemsPrice += product.price * item.qty;
+        items.push({
+          product: product._id,
+          name: product.name,
+          image: product.image,
+          price: unitPrice,
+          qty: item.qty,
+          variantSku: item.variantSku || '',
+          variantName,
+        });
+        itemsPrice += unitPrice * item.qty;
       }
 
       itemsPrice = round2(itemsPrice);
+      let discountPrice = 0;
+      if (couponCode) {
+        const coupon = await Coupon.findOne({ code: couponCode }).session(session);
+        if (!coupon || !coupon.active) { res.status(400); throw new Error('Coupon is invalid or inactive'); }
+        if (coupon.expiresAt && coupon.expiresAt <= new Date()) { res.status(400); throw new Error('Coupon has expired'); }
+        if (coupon.usageLimit != null && coupon.usedCount >= coupon.usageLimit) { res.status(400); throw new Error('Coupon usage limit reached'); }
+        if (coupon.usedBy?.some((id) => id.equals(req.user._id))) { res.status(400); throw new Error('This coupon has already been used'); }
+        if (itemsPrice < coupon.minOrderValue) { res.status(400); throw new Error(`Minimum order value is ₹${coupon.minOrderValue}`); }
+        discountPrice = coupon.type === 'PERCENT' ? itemsPrice * coupon.value / 100 : coupon.value;
+        if (coupon.maxDiscount != null) discountPrice = Math.min(discountPrice, coupon.maxDiscount);
+        discountPrice = round2(Math.min(discountPrice, itemsPrice));
+        const consumed = await Coupon.findOneAndUpdate(
+          {
+            _id: coupon._id,
+            active: true,
+            usedBy: { $ne: req.user._id },
+            $or: [
+              { usageLimit: null },
+              { $expr: { $lt: ['$usedCount', '$usageLimit'] } },
+            ],
+          },
+          { $inc: { usedCount: 1 }, $addToSet: { usedBy: req.user._id } },
+          { session }
+        );
+        if (!consumed) { res.status(409); throw new Error('Coupon could not be applied'); }
+      }
       const shippingPrice = itemsPrice >= FREE_SHIPPING_MIN ? 0 : SHIPPING_FEE;
 
       [order] = await Order.create([{
@@ -168,7 +233,9 @@ const placeOrder = async (req, res) => {
         shippingAddress,
         itemsPrice,
         shippingPrice,
-        totalPrice: round2(itemsPrice + shippingPrice),
+        discountPrice,
+        couponCode,
+        totalPrice: round2(itemsPrice - discountPrice + shippingPrice),
         status: PENDING_PAYMENT,
         statusHistory: [{ status: PENDING_PAYMENT, at: new Date() }],
         expiresAt: new Date(Date.now() + PAYMENT_WINDOW_MINUTES * 60 * 1000),
@@ -188,6 +255,10 @@ const placeOrder = async (req, res) => {
 // MOCK payment gateway.   (FR4)
 const payOrder = async (req, res) => {
   const { method = 'CARD', simulateFailure = false } = req.body || {};
+  if (process.env.NODE_ENV === 'production') {
+    res.status(400);
+    throw new Error('Mock payments are disabled in production');
+  }
   if (!PAYMENT_METHODS.includes(method)) {
     res.status(400);
     throw new Error(`Payment method must be one of: ${PAYMENT_METHODS.join(', ')}`);
@@ -301,6 +372,39 @@ const getAllOrders = async (req, res) => {
   if (typeof req.query.status === 'string' && Object.values(ORDER_STATUS).includes(req.query.status)) {
     filter.status = req.query.status;
   }
+  if (req.query.start || req.query.end) {
+    if (!req.query.start || !req.query.end) {
+      res.status(400);
+      throw new Error('Both start and end dates are required');
+    }
+    const start = new Date(`${req.query.start}T00:00:00.000Z`);
+    const end = new Date(`${req.query.end}T23:59:59.999Z`);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(req.query.start) ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(req.query.end) ||
+        Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) ||
+        start > end) {
+      res.status(400);
+      throw new Error('Invalid order date range');
+    }
+    filter.createdAt = { $gte: start, $lte: end };
+  }
+  if (typeof req.query.search === 'string' && req.query.search.trim()) {
+    const search = req.query.search.trim();
+    const escaped = search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const matches = await Order.aggregate([
+      { $lookup: { from: 'users', localField: 'user', foreignField: '_id', as: 'customer' } },
+      { $unwind: '$customer' },
+      { $match: { $or: [
+        { 'customer.name': { $regex: escaped, $options: 'i' } },
+        { 'customer.email': { $regex: escaped, $options: 'i' } },
+        { 'shippingAddress.fullName': { $regex: escaped, $options: 'i' } },
+      ] } },
+      { $project: { _id: 1 } },
+    ]);
+    const ids = matches.map((match) => match._id);
+    if (mongoose.isValidObjectId(search)) ids.push(new mongoose.Types.ObjectId(search));
+    filter._id = { $in: [...new Set(ids.map(String))].map((id) => new mongoose.Types.ObjectId(id)) };
+  }
 
   const [orders, total] = await Promise.all([
     Order.find(filter).populate('user', 'name email').sort({ createdAt: -1 })
@@ -311,7 +415,7 @@ const getAllOrders = async (req, res) => {
 };
 
 // PUT /api/orders/:id/status   (admin)  body: { status: 'SHIPPED' | 'DELIVERED' }
-const NEXT_STATUS = { [PAID]: SHIPPED, [SHIPPED]: DELIVERED };
+const NEXT_STATUS = { [PAID]: PROCESSING, [PROCESSING]: SHIPPED, [SHIPPED]: DELIVERED };
 
 const updateOrderStatus = async (req, res) => {
   const { status } = req.body || {};

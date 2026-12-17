@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { AlertCircle, ShoppingCart } from "lucide-react";
 import { createOrder } from "../api/orders";
+import api from "../api/axios";
 import Button, { buttonClasses } from "../components/Button";
 import DemoBanner from "../components/DemoBanner";
 import FormField from "../components/FormField";
@@ -61,6 +62,9 @@ export default function Checkout() {
   const [errors, setErrors] = useState({});
   const [submitError, setSubmitError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [couponCode, setCouponCode] = useState("");
+  const [discount, setDiscount] = useState(0);
+  const [couponStatus, setCouponStatus] = useState("");
 
   // coming from the cart page: make sure the stock info is fresh
   useEffect(() => {
@@ -86,6 +90,26 @@ export default function Checkout() {
     };
   }
 
+  async function applyCoupon(subtotal) {
+    if (!couponCode.trim()) {
+      setCouponStatus("Enter a coupon code.");
+      return;
+    }
+    setCouponStatus("validating");
+    try {
+      const { data } = await api.post("/api/coupons/validate", {
+        code: couponCode,
+        subtotal,
+      });
+      setCouponCode(data.code);
+      setDiscount(Number(data.discount));
+      setCouponStatus(`Coupon applied: ${formatPrice(data.discount)} off`);
+    } catch (err) {
+      setDiscount(0);
+      setCouponStatus(getErrorMessage(err, "Coupon could not be applied."));
+    }
+  }
+
   async function handleSubmit(e) {
     e.preventDefault();
     if (submitting) return;
@@ -104,7 +128,7 @@ export default function Checkout() {
         setSubmitError("Your cart is empty.");
         return;
       }
-      if (latest.some((item) => getItemIssue(item.product, item.quantity)?.blocking)) {
+      if (latest.some((item) => getItemIssue(item.product, item.quantity, item.variantSku)?.blocking)) {
         setSubmitError(
           "Some items are out of stock or above the available quantity. Update your cart and try again."
         );
@@ -120,7 +144,7 @@ export default function Checkout() {
         country: form.country.trim(),
       };
 
-      const order = await createOrder({ shippingAddress, items: latest });
+      const order = await createOrder({ shippingAddress, items: latest, couponCode: discount > 0 ? couponCode : "" });
 
       localStorage.setItem(ADDRESS_KEY, JSON.stringify(shippingAddress));
       navigate(`/pay/${order.id}`);
@@ -181,14 +205,16 @@ export default function Checkout() {
   }
 
   const { totalItems, subtotal, shipping, grandTotal } = getCartTotals(items);
+  const totalAfterDiscount = Math.max(0, grandTotal - discount);
 
-  const summaryItems = items.map(({ id, product, quantity }) => ({
+  const summaryItems = items.map(({ id, product, quantity, variantSku, variantName }) => ({
     id,
     name: product.name,
     image: getProductImage(product),
     quantity,
     price: Number(product.price),
-    issue: getItemIssue(product, quantity),
+    variantName,
+    issue: getItemIssue(product, quantity, variantSku),
   }));
   const hasBlockingIssue = summaryItems.some((item) => item.issue?.blocking);
 
@@ -293,8 +319,27 @@ export default function Checkout() {
             <OrderItemsList items={summaryItems} />
           </div>
 
+          <div className="mt-5 border-t border-slate-100 pt-4">
+            <label htmlFor="couponCode" className="text-sm font-semibold">Coupon code</label>
+            <div className="mt-2 flex gap-2">
+              <input
+                id="couponCode"
+                value={couponCode}
+                onChange={(e) => { setCouponCode(e.target.value.toUpperCase()); setDiscount(0); setCouponStatus(""); }}
+                placeholder="Enter code"
+                className="min-w-0 flex-1 rounded-xl border border-slate-300 px-3 py-2.5 text-sm uppercase"
+              />
+              <Button type="button" variant="secondary" onClick={() => applyCoupon(subtotal)} loading={couponStatus === "validating"}>
+                Apply
+              </Button>
+            </div>
+            {couponStatus && couponStatus !== "validating" && (
+              <p role={couponStatus.toLowerCase().includes("applied") ? "status" : "alert"} className={`mt-2 text-xs ${couponStatus.toLowerCase().includes("applied") ? "text-success" : "text-danger"}`}>{couponStatus}</p>
+            )}
+          </div>
+
           <div className="mt-5 border-t border-slate-100 pt-5">
-            <PriceSummary subtotal={subtotal} shipping={shipping} total={grandTotal} />
+            <PriceSummary subtotal={subtotal} shipping={shipping} discount={discount} couponCode={couponCode} total={totalAfterDiscount} />
           </div>
 
           {shipping > 0 && (

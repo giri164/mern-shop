@@ -205,3 +205,49 @@ npm run race-test -- <_id of "Stride Limited Edition Sneakers">
 | POST, PUT, DELETE | /api/products, /api/products/:id | admin |
 | GET | /api/orders?status=&page= | admin |
 | PUT | /api/orders/:id/status | admin |
+
+## Advanced shopping API
+
+| Method | URL | Purpose |
+|---|---|---|
+| GET, POST, DELETE | /api/wishlist[/\:productId] | Manage the logged-in user's wishlist |
+| GET, POST | /api/recent[/\:productId] | Read or record recently viewed products |
+| POST | /api/recent/sync | Synchronize guest recent-product IDs after login |
+| POST | /api/coupons/validate | Validate a coupon against a server-calculated subtotal |
+| GET, POST | /api/coupons | Admin coupon management |
+| GET | /api/admin/analytics?period=daily\|weekly\|monthly\|30d&start=YYYY-MM-DD&end=YYYY-MM-DD | Admin sales analytics |
+| GET | /api/admin/inventory?threshold=5 | Admin inventory overview |
+| PUT | /api/admin/inventory/:id | Set product or variant stock |
+| GET | /api/admin/customers?search=&page=&limit= | Admin customer list and summaries |
+
+Product listings accept `search`, `category`, `sort`, `minPrice`, `maxPrice`, `rating`, `inStock`, `page`, and `limit`. Supported sort values are `priceAsc`, `priceDesc`, `newest`, `rating`, and `popularity`.
+
+Products may include a `variants` array. Each variant has `sku`, optional `name`, `size`, `color`, optional `price`, and `stock`. Cart and order endpoints accept `variantSku`; server-side variant stock and price are authoritative.
+
+Example coupon:
+
+```text
+Code: WELCOME10
+10% off, minimum ₹500, maximum ₹2,000, one active seeded coupon
+```
+
+## Production security and deployment
+
+Copy `server/.env.example` to `server/.env` for local development. Never commit `.env` or `.env.*` files. Backend-only variables include `MONGO_URI`, `JWT_SECRET`, `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `CLIENT_URL`, and `NODE_ENV`. The frontend should receive only `VITE_API_URL` and `VITE_DEMO_MODE`; never place secrets in `VITE_*` variables.
+
+Use an allowlisted comma-separated `CLIENT_URL` value in production, set `NODE_ENV=production`, and set `TRUST_PROXY=true` only when the backend is behind one trusted proxy or load balancer. MongoDB must use a restricted database user and IP/network allowlist. Razorpay mock payments are disabled in production.
+
+The backend is an Express API, MongoDB/Mongoose data layer, and JWT-protected REST service. React/Vite is the SPA frontend. MongoDB Atlas transactions require replica-set/SRV support and a database user with the required permissions.
+
+### Deployment checklist
+
+- Rotate any credential that was ever committed or shared outside an approved environment.
+- Configure production environment variables in the hosting provider, not in source.
+- Set the frontend `VITE_API_URL` to the public backend URL, including `/api` only if the backend routes use that prefix.
+- Configure the backend CORS allowlist to the exact frontend origin.
+- Configure MongoDB Atlas network access and restricted database credentials.
+- Configure Razorpay test/live keys and webhook or provider settings as required.
+- Deploy and verify `GET /api/health`.
+- Verify SPA fallback routing in Vercel using `client/vercel.json`.
+- Inspect backend and frontend build/runtime logs for startup, CORS, database, and API errors.
+- Confirm login, checkout, order status, admin authorization, and stock updates on production.
