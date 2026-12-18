@@ -1,16 +1,27 @@
 import {Feature} from "../components/Store";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
+<<<<<<< HEAD
 import {AlertCircle,PackageSearch,SlidersHorizontal} from "lucide-react";
 import {loadCatalogue,selectProducts} from "../utils/catalogue";
 
 import api,{preview} from "../api/axios";
 import ProductCard from "../components/Tile";
 import Pagination from "../components/Pagination";
+=======
+import api from "../api/axios";
+import ProductCard from "../components/ProductCard";
+import HeroCarousel from "../components/home/HeroCarousel";
+import ProductRail, { RailFrame } from "../components/home/ProductRail";
+import { BrandWall, CategoryCircles, DealsOfTheDay, OfferTicker, PromoTiles, TrustStrip } from "../components/home/HomeSections";
+import Listing from "../components/listing/Listing";
+>>>>>>> 33df7a3 (final commit)
 import { useAuth } from "../context/AuthContext";
+import { productId } from "../utils/catalog";
 
-const PAGE_SIZE = 8; // 2 rows on the 4-column layout
+const LISTING_KEYS = ["search", "category", "brand", "tag", "minPrice", "maxPrice", "rating", "inStock", "sort", "page"];
 
+<<<<<<< HEAD
 const photos={Mobiles:'pixelon-8-pro',Laptops:'aerobook-14-laptop',Cameras:'shutter-z50-mirrorless-camera',Books:'clean-code-basics',Watches:'pulse-smartwatch-2',Apparel:'cotton-crew-t-shirt',Shoes:'striderun-running-shoes'}
 
 function ProductSkeleton() {
@@ -26,41 +37,49 @@ function ProductSkeleton() {
       </div>
     </div>
   );
+=======
+function readRecentIds() {
+  try {
+    return JSON.parse(localStorage.getItem("shopnest_recent") || "[]");
+  } catch {
+    return [];
+  }
+>>>>>>> 33df7a3 (final commit)
 }
 
-export default function Home() {
+function RecentlyViewed() {
   const { user } = useAuth();
+<<<<<<< HEAD
   // search, category and page live in the URL so the back button and shared links work
   const [searchParams, setSearchParams] = useSearchParams();
   const search = searchParams.get("search") ?? "";
   const category = searchParams.get("category") ?? "";
   const [recent,setRecent]=useState([])
+=======
+  const [recent, setRecent] = useState([]);
+
+>>>>>>> 33df7a3 (final commit)
   useEffect(() => {
     let active = true;
-    const loadRecent = async () => {
+    (async () => {
       try {
+        const ids = readRecentIds();
         if (user) {
-          let ids = [];
-          try { ids = JSON.parse(localStorage.getItem("shopnest_recent") || "[]"); } catch {}
           if (ids.length) await api.post("/api/recent/sync", { productIds: ids });
           const { data } = await api.get("/api/recent");
           if (active) setRecent(data.products || []);
         } else {
-          let ids = [];
-          try { ids = JSON.parse(localStorage.getItem("shopnest_recent") || "[]"); } catch {}
-          const responses = await Promise.all(ids.slice(0, 8).map((id) =>
-            api.get(`/api/products/${id}`).then(({ data }) => data.product ?? data).catch(() => null)
-          ));
-          if (active) setRecent(responses.filter(Boolean));
+          const rows = await Promise.all(ids.slice(0, 10).map((id) => api.get(`/api/products/${id}`).then(({ data }) => data.product ?? data).catch(() => null)));
+          if (active) setRecent(rows.filter(Boolean));
         }
       } catch {
         if (active) setRecent([]);
       }
-    };
-    loadRecent();
+    })();
     return () => { active = false; };
   }, [user]);
 
+<<<<<<< HEAD
 
   const [saved,setSaved]=useState([])
   const [saving,setSaving]=useState(true)
@@ -239,5 +258,46 @@ export default function Home() {
         </div>
       </section>}
     </div>
+=======
+  if (!recent.length) return null;
+  return (
+    <RailFrame title="Recently viewed" subtitle="Pick up where you left off" count={recent.length}>
+      {recent.slice(0, 10).map((p) => (
+        <div key={productId(p)} className="w-[46%] shrink-0 snap-start sm:w-[30%] lg:w-[19%]">
+          <ProductCard product={p} compact />
+        </div>
+      ))}
+    </RailFrame>
+>>>>>>> 33df7a3 (final commit)
   );
+}
+
+function Storefront() {
+  return (
+    <>
+      <OfferTicker />
+      <div className="mx-auto max-w-[1400px] px-4 pb-16 sm:px-6 lg:px-8">
+        <HeroCarousel />
+        <CategoryCircles />
+        <DealsOfTheDay />
+        <PromoTiles />
+        <ProductRail title="Bestsellers" accent="Loved by shoppers" subtitle="The products everyone keeps coming back for" params={{ tag: "Bestseller", sort: "popularity" }} viewAll="/?tag=Bestseller" />
+        <ProductRail title="Top-rated makeup" accent="Beauty" params={{ category: "Makeup", sort: "rating" }} viewAll="/?category=Makeup&sort=rating" />
+        <BrandWall />
+        <ProductRail title="New launches" accent="Just landed" subtitle="Fresh drops across beauty, tech and fashion" params={{ tag: "New", sort: "newest" }} viewAll="/?tag=New&sort=newest" />
+        <ProductRail title="Everything under ₹499" accent="Pocket-friendly" params={{ maxPrice: 499, sort: "rating" }} viewAll="/?maxPrice=499&sort=rating" />
+        <ProductRail title="Skincare that works" accent="Skin" params={{ category: "Skincare", sort: "popularity" }} viewAll="/?category=Skincare" />
+        <ProductRail title="Gadgets you'll love" accent="Tech" params={{ category: "Audio", sort: "rating" }} viewAll="/?category=Audio" />
+        <ProductRail title="Wellness picks" accent="Feel good" params={{ category: "Wellness", sort: "popularity" }} viewAll="/?category=Wellness" />
+        <RecentlyViewed />
+        <TrustStrip />
+      </div>
+    </>
+  );
+}
+
+export default function Home() {
+  const [params] = useSearchParams();
+  const listing = LISTING_KEYS.some((k) => params.get(k));
+  return listing ? <Listing /> : <Storefront />;
 }

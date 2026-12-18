@@ -32,6 +32,11 @@ export function validatePhone(phone) {
   return "";
 }
 
+export function validateMobile(phone, { required = true } = {}) {
+  if (!phone?.trim()) return required ? "Mobile number is required" : "";
+  return /^[0-9]{10}$/.test(phone.trim()) ? "" : "Enter a valid 10-digit mobile number";
+}
+
 export function validatePostalCode(postalCode, country) {
   const value = postalCode.trim();
 

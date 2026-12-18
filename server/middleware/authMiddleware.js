@@ -22,6 +22,10 @@ const protect = async (req, res, next) => {
     res.status(401);
     throw new Error('Not authorized, user not found');
   }
+  if (Number(decoded.tokenVersion || 0) !== Number(user.tokenVersion || 0)) {
+    res.status(401);
+    throw new Error('Not authorized, session expired');
+  }
 
   req.user = user;
   next();

@@ -18,7 +18,7 @@ export async function changeProduct(id,data){
   if(!id)catalog.unshift({...data,_id:'demo-'+Date.now(),rating:0,numReviews:0})
   else if(data)Object.assign(catalog[i],data)
   else {catalog[i].stock=0;catalog.splice(i,1)}
-  localStorage.setItem('shopnest_admin_products',JSON.stringify(catalog))
+  localStorage.setItem('shopnest_admin_products_v2',JSON.stringify(catalog))
 }
 export async function orders(status,page,filters={}){
   if(!preview){

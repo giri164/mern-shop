@@ -56,6 +56,10 @@ export function AuthProvider({ children }) {
     localStorage.removeItem("shopnest_user");
     setUser(null);
   }
+  function updateUser(nextUser) {
+    setUser(nextUser);
+    localStorage.setItem("shopnest_user", JSON.stringify(nextUser));
+  }
   const login = (email, password) => signIn("login", { email, password });
   const register = async (name, email, password) => {
     const { data } = await api.post("/api/auth/register", {
@@ -65,8 +69,28 @@ export function AuthProvider({ children }) {
     });
     return data;
   };
+  const forgotPassword = async (email) => {
+    const { data } = await api.post("/api/auth/forgot-password", { email });
+    return data;
+  };
+  const resendOtp = async (email, purpose = "reset") => {
+    if (purpose !== "reset") throw new Error("Unsupported verification purpose");
+    const { data } = await api.post("/api/auth/resend-otp", { email, purpose });
+    return data;
+  };
+  const resetPassword = async (email, code, password) => {
+    const { data } = await api.post("/api/auth/reset-password", { email, code, password });
+    if (!preview && !data.token) throw new Error("Missing session token");
+    if (data.token) {
+      api.defaults.headers.common.Authorization = "Bearer " + data.token;
+      localStorage.setItem("shopnest_token", data.token);
+    }
+    setUser(data);
+    localStorage.setItem("shopnest_user", JSON.stringify(data));
+    return data;
+  };
   return (
-    <Auth.Provider value={{ user, login, register, logout }}>
+    <Auth.Provider value={{ user, login, register, logout, updateUser, forgotPassword, resetPassword, resendOtp }}>
       {children}
     </Auth.Provider>
   );

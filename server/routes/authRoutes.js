@@ -1,6 +1,13 @@
 const express = require('express');
 const rateLimit = require('express-rate-limit');
-const { register, login, getMe } = require('../controllers/authController');
+const {
+  register,
+  login,
+  getMe,
+  forgotPassword,
+  resendResetOtp,
+  resetPassword,
+} = require('../controllers/authController');
 const { protect } = require('../middleware/authMiddleware');
 
 const router = express.Router();
@@ -16,6 +23,9 @@ const authLimiter = rateLimit({
 
 router.post('/register', authLimiter, register);
 router.post('/login', authLimiter, login);
+router.post('/forgot-password', authLimiter, forgotPassword);
+router.post('/resend-otp', authLimiter, resendResetOtp);
+router.post('/reset-password', authLimiter, resetPassword);
 router.get('/me', protect, getMe);
 
 module.exports = router;

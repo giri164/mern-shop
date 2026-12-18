@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { AlertCircle, Package, PackageCheck, PackageX } from "lucide-react";
 import api from "../../api/axios";
 import { formatPrice, getErrorMessage } from "../../utils/helpers";
@@ -10,7 +10,7 @@ export default function AdminInventoryPage() {
   const [busy, setBusy] = useState("");
   const [notice, setNotice] = useState("");
 
-  async function load() {
+  const load = useCallback(async () => {
     setError("");
     try {
       const response = await api.get("/api/admin/inventory", { params: { threshold } });
@@ -18,9 +18,9 @@ export default function AdminInventoryPage() {
     } catch (err) {
       setError(getErrorMessage(err, "Couldn't load inventory."));
     }
-  }
+  }, [threshold]);
 
-  useEffect(() => { load(); }, [threshold]);
+  useEffect(() => { load(); }, [load]);
 
   async function updateStock(product, stock, variantSku = "") {
     if (!Number.isInteger(Number(stock)) || Number(stock) < 0) {

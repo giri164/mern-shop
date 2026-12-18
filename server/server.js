@@ -81,6 +81,10 @@ const startServer = async () => {
       console.error('Production startup requires CLIENT_URL');
       process.exit(1);
     }
+    if (!process.env.SMTP_HOST || !process.env.SMTP_USER || !process.env.SMTP_PASS) {
+      console.error('Production startup requires SMTP_HOST, SMTP_USER, and SMTP_PASS');
+      process.exit(1);
+    }
   }
   try {
     await connectDB();

@@ -2,11 +2,8 @@ const Product = require('../models/Product');
 const { CATEGORIES } = require('../utils/constants');
 const { escapeRegex, parsePagination } = require('../utils/helpers');
 
-// Only the fields the product list needs (smaller response = faster)
-const LIST_FIELDS = { name: 1, brand: 1, price: 1, image: 1, category: 1, stock: 1, rating: 1, numReviews: 1 };
+const LIST_FIELDS = { name: 1, brand: 1, price: 1, mrp: 1, tags: 1, image: 1, category: 1, stock: 1, rating: 1, numReviews: 1, 'variants.sku': 1 };
 
-// Runs one page of a product query.
-// 'secondaryPreferred' = read from replica nodes when possible → stays available (CAP: AP for browsing)
 const findPage = async (filter, sort, projection, page, limit) => {
   const [products, total] = await Promise.all([
     Product.find(filter, projection)
@@ -20,12 +17,15 @@ const findPage = async (filter, sort, projection, page, limit) => {
   return { products, page, pages: Math.max(1, Math.ceil(total / limit)), total };
 };
 
-// GET /api/products?search=&category=&page=&limit=   (FR1)
 const getProducts = async (req, res) => {
   const { page, limit } = parsePagination(req.query);
   const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
   const category = typeof req.query.category === 'string' ? req.query.category.trim() : '';
   const baseFilter = category ? { category } : {};
+  const brands = typeof req.query.brand === 'string' ? req.query.brand.split(',').map((b) => b.trim()).filter(Boolean).slice(0, 20) : [];
+  if (brands.length) baseFilter.brand = { $in: brands };
+  const tag = typeof req.query.tag === 'string' ? req.query.tag.trim() : '';
+  if (tag) baseFilter.tags = tag;
 
   const minPrice = req.query.minPrice !== undefined ? Number(req.query.minPrice) : null;
   const maxPrice = req.query.maxPrice !== undefined ? Number(req.query.maxPrice) : null;
@@ -59,35 +59,45 @@ const getProducts = async (req, res) => {
 
   let result;
   if (search) {
-    // 1) Full-word search using the text index, best matches first
-    result = await findPage(
-      { ...baseFilter, $text: { $search: search } },
-      sort,
-      { ...LIST_FIELDS, score: { $meta: 'textScore' } },
-      page, limit
-    );
-    // 2) Nothing found? (e.g. user typed part of a word like "lapt") → partial match on the name
-    if (result.total === 0) {
-      result = await findPage(
-        { ...baseFilter, name: { $regex: escapeRegex(search), $options: 'i' } },
-        sort, LIST_FIELDS, page, limit
-      );
-    }
+    const escapedSearch = escapeRegex(search);
+    const partialFilter = {
+      ...baseFilter,
+      $or: [
+        { name: { $regex: escapedSearch, $options: 'i' } },
+        { brand: { $regex: escapedSearch, $options: 'i' } },
+        { description: { $regex: escapedSearch, $options: 'i' } },
+        { category: { $regex: escapedSearch, $options: 'i' } },
+      ],
+    };
+    result = await findPage(partialFilter, sort, LIST_FIELDS, page, limit);
   } else {
     result = await findPage(baseFilter, sort, LIST_FIELDS, page, limit);
   }
 
-  res.set('Cache-Control', 'public, max-age=30'); // browsers/CDN may cache for 30s
+  res.set('Cache-Control', 'public, max-age=30');
   res.json(result);
 };
 
-// GET /api/products/categories
+const getFacets = async (req, res) => {
+  const category = typeof req.query.category === 'string' ? req.query.category.trim() : '';
+  const match = category ? { category } : {};
+  const [brands, range] = await Promise.all([
+    Product.aggregate([{ $match: match }, { $group: { _id: '$brand', count: { $sum: 1 } } }, { $sort: { count: -1, _id: 1 } }, { $limit: 40 }]),
+    Product.aggregate([{ $match: match }, { $group: { _id: null, min: { $min: '$price' }, max: { $max: '$price' } } }]),
+  ]);
+  res.set('Cache-Control', 'public, max-age=300');
+  res.json({
+    brands: brands.map((b) => ({ name: b._id, count: b.count })),
+    minPrice: range[0]?.min ?? 0,
+    maxPrice: range[0]?.max ?? 0,
+  });
+};
+
 const getCategories = (req, res) => {
   res.set('Cache-Control', 'public, max-age=3600');
   res.json(CATEGORIES);
 };
 
-// GET /api/products/:id   (FR2: description, image, available quantity = stock)
 const getProductById = async (req, res) => {
   const product = await Product.findById(req.params.id).read('secondaryPreferred').lean();
   if (!product) {
@@ -97,9 +107,42 @@ const getProductById = async (req, res) => {
   res.json(product);
 };
 
-const PRODUCT_FIELDS = ['name', 'brand', 'description', 'price', 'image', 'category', 'stock', 'variants'];
+const suggestProducts = async (req, res) => {
+  const q = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 60) : '';
+  if (q.length < 2) return res.json({ products: [], categories: [] });
+  const pattern = { $regex: escapeRegex(q), $options: 'i' };
+  const products = await Product.find(
+    { $or: [{ name: pattern }, { brand: pattern }, { category: pattern }] },
+    { name: 1, brand: 1, price: 1, image: 1, category: 1 }
+  ).sort({ numReviews: -1, rating: -1 }).limit(6).read('secondaryPreferred').lean();
+  const categories = CATEGORIES.filter((c) => c.toLowerCase().includes(q.toLowerCase())).slice(0, 3);
+  res.set('Cache-Control', 'public, max-age=60');
+  res.json({ products, categories });
+};
 
-// POST /api/products  (admin)
+const getRelatedProducts = async (req, res) => {
+  const product = await Product.findById(req.params.id, { category: 1, price: 1 }).lean();
+  if (!product) {
+    res.status(404);
+    throw new Error('Product not found');
+  }
+  const products = await Product.find(
+    { _id: { $ne: product._id }, category: product.category },
+    LIST_FIELDS
+  ).sort({ rating: -1, numReviews: -1 }).limit(8).read('secondaryPreferred').lean();
+  if (products.length < 4) {
+    const more = await Product.find(
+      { _id: { $nin: [product._id, ...products.map((p) => p._id)] }, price: { $gte: product.price * 0.4, $lte: product.price * 2.5 } },
+      LIST_FIELDS
+    ).sort({ rating: -1 }).limit(8 - products.length).lean();
+    products.push(...more);
+  }
+  res.set('Cache-Control', 'public, max-age=300');
+  res.json({ products });
+};
+
+const PRODUCT_FIELDS = ['name', 'brand', 'description', 'price', 'mrp', 'image', 'category', 'stock', 'variants', 'highlights', 'howToUse', 'ingredients', 'tags'];
+
 const createProduct = async (req, res) => {
   const body = req.body || {};
   const data = Object.fromEntries(PRODUCT_FIELDS.map((f) => [f, body[f]]));
@@ -122,7 +165,6 @@ const createProduct = async (req, res) => {
   res.status(201).json(product);
 };
 
-// PUT /api/products/:id  (admin)
 const updateProduct = async (req, res) => {
   const product = await Product.findById(req.params.id);
   if (!product) {
@@ -143,7 +185,6 @@ const updateProduct = async (req, res) => {
   res.json(await product.save());
 };
 
-// DELETE /api/products/:id  (admin)
 const deleteProduct = async (req, res) => {
   const product = await Product.findByIdAndDelete(req.params.id);
   if (!product) {
@@ -154,6 +195,6 @@ const deleteProduct = async (req, res) => {
 };
 
 module.exports = {
-  getProducts, getCategories, getProductById,
+  getProducts, getCategories, getFacets, getProductById, suggestProducts, getRelatedProducts,
   createProduct, updateProduct, deleteProduct,
 };

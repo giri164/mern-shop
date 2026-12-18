@@ -1,4 +1,7 @@
-const CATEGORIES = ['Mobiles', 'Laptops', 'Cameras', 'Books', 'Watches', 'Apparel', 'Shoes'];
+const CATEGORIES = [
+  'Makeup', 'Skincare', 'Haircare', 'Fragrance', 'Bath & Body', "Men's Grooming", 'Wellness',
+  'Mobiles', 'Laptops', 'Audio', 'Cameras', 'Watches', 'Apparel', 'Shoes', 'Books',
+];
 
 const ORDER_STATUS = Object.freeze({
   PENDING_PAYMENT: 'PENDING_PAYMENT',
@@ -11,12 +14,13 @@ const ORDER_STATUS = Object.freeze({
   EXPIRED: 'EXPIRED',
 });
 
-const PAYMENT_METHODS = ['RAZORPAY', 'CARD', 'UPI', 'NETBANKING'];
-const PAYMENT_WINDOW_MINUTES = 15; // unpaid orders are cancelled after this
-const FREE_SHIPPING_MIN = 500;     // ₹ — free shipping at or above this amount
-const SHIPPING_FEE = 40;           // ₹
+const PAYMENT_METHODS = ['RAZORPAY', 'CARD', 'UPI', 'NETBANKING', 'COD'];
+const COD_MAX_AMOUNT = Number(process.env.COD_MAX_AMOUNT || 10000);
+const PAYMENT_WINDOW_MINUTES = 15;
+const FREE_SHIPPING_MIN = 500;
+const SHIPPING_FEE = 40;
 
 module.exports = {
   CATEGORIES, ORDER_STATUS, PAYMENT_METHODS,
-  PAYMENT_WINDOW_MINUTES, FREE_SHIPPING_MIN, SHIPPING_FEE,
+  PAYMENT_WINDOW_MINUTES, FREE_SHIPPING_MIN, SHIPPING_FEE, COD_MAX_AMOUNT,
 };

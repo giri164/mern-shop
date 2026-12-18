@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, useRef } from "react";
+import { createContext, useCallback, useContext, useEffect, useState, useRef } from "react";
 import api from "../api/axios";
 import { useAuth } from "./AuthContext";
 const Cart = createContext(null);
@@ -8,7 +8,7 @@ export function CartProvider({ children }) {
   const [items, setItems] = useState([]);
   const [status, setStatus] = useState("idle");
   const seq = useRef(0);
-  async function sync(method = "get", suffix = "", data) {
+  const sync = useCallback(async (method = "get", suffix = "", data) => {
     const key = ++seq.current;
     const response = await api({ method, url: "/api/cart" + suffix, data });
     if (seq.current !== key) return [];
@@ -26,21 +26,19 @@ export function CartProvider({ children }) {
     setItems(nextItems);
     setStatus("ready");
     return nextItems;
-  }
-  function loadCart() {
+  }, []);
+  const loadCart = useCallback(() => {
     setStatus("loading");
     return sync().catch((error) => {
       setStatus("error");
       throw error;
     });
-  }
+  }, [sync]);
   useEffect(() => {
+    seq.current++;
     setItems([]);
     if (user) loadCart();
-    return () => {
-      seq.current++;
-    };
-  }, [user]);
+  }, [user, loadCart]);
   const value = {
     items,
     status,

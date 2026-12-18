@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { AlertCircle, DollarSign, PackageCheck, ShoppingBag, Users } from "lucide-react";
 import api from "../../api/axios";
 import { formatPrice, getErrorMessage } from "../../utils/helpers";
@@ -43,7 +43,7 @@ export default function AdminDashboardPage() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
 
-  async function load() {
+  const load = useCallback(async () => {
     setLoading(true);
     setError("");
     try {
@@ -55,9 +55,9 @@ export default function AdminDashboardPage() {
     } finally {
       setLoading(false);
     }
-  }
+  }, [range, start, end]);
 
-  useEffect(() => { load(); }, [range]);
+  useEffect(() => { load(); }, [load]);
 
   return (
     <>
