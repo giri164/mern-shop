@@ -87,6 +87,16 @@ export default function Login() {
           error={errors.password}
         />
 
+        <div className="flex justify-end">
+          <Link
+            to="/forgot-password"
+            state={{ email: form.email.trim() }}
+            className="text-sm font-semibold text-primary hover:underline"
+          >
+            Forgot password?
+          </Link>
+        </div>
+
         <SubmitButton loading={loading} loadingText="Logging in...">
           Login
         </SubmitButton>

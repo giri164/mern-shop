@@ -217,7 +217,7 @@ function AddressesTab() {
 }
 
 function SecurityTab() {
-  const { updateUser, logout } = useAuth();
+  const { user, updateUser, logout } = useAuth();
   const { notify } = useToast();
   const [form, setForm] = useState({ currentPassword: "", newPassword: "", confirm: "" });
   const [errors, setErrors] = useState({});
@@ -277,6 +277,13 @@ function SecurityTab() {
             <button type="submit" disabled={saving} className="rounded-xl bg-primary px-6 py-3 text-sm font-bold text-white">{saving ? "Updating…" : "Update password"}</button>
           </div>
         </form>
+        <Link
+          to="/forgot-password"
+          state={{ email: user.email }}
+          className="mt-4 inline-block text-sm font-semibold text-primary hover:underline"
+        >
+          Forgot your password?
+        </Link>
       </Card>
       <Card title="Devices" subtitle="Lost a phone or used a shared computer? Sign out of ShopNest everywhere.">
         <button type="button" onClick={signOutEverywhere} className="flex items-center gap-2 rounded-xl border border-slate-300 px-5 py-2.5 text-sm font-semibold">

@@ -24,6 +24,11 @@ function getTransporter() {
 }
 
 async function sendPasswordResetOtp(email, code) {
+  if (process.env.NODE_ENV !== 'production' && (!process.env.SMTP_HOST || !process.env.SMTP_USER || !process.env.SMTP_PASS)) {
+    console.log(`Development password reset code for ${email}: ${code}`);
+    return;
+  }
+
   const from = process.env.MAIL_FROM || process.env.SMTP_USER;
   await getTransporter().sendMail({
     from,

@@ -63,7 +63,7 @@ export default function OtpStep({
           maxLength={6}
           value={code}
           onChange={(event) => { setCode(event.target.value.replace(/\D/g, "").slice(0, 6)); setError(""); }}
-          className="mt-1 w-full rounded-xl border border-slate-300 p-3 tracking-[0.35em]"
+          className="otp-box mt-1 w-full rounded-xl border border-slate-300 p-3 tracking-[0.35em]"
           placeholder="6-digit code"
         />
       </div>

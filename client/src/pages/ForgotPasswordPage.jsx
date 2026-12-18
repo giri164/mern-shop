@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import AuthLayout from "../components/AuthLayout";
 import FormField from "../components/FormField";
 import SubmitButton from "../components/SubmitButton";
@@ -12,7 +12,7 @@ import { validateEmail, validatePassword } from "../utils/validators";
 import { getErrorMessage } from "../utils/helpers";
 
 export default function ForgotPassword() {
-  const { user, forgotPassword, resetPassword, resendOtp } = useAuth();
+  const { forgotPassword, resetPassword, resendOtp } = useAuth();
   const { notify } = useToast();
   const location = useLocation();
   const navigate = useNavigate();
@@ -23,8 +23,6 @@ export default function ForgotPassword() {
   const [serverError, setServerError] = useState("");
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(null);
-
-  if (user) return <Navigate to="/account" replace />;
 
   async function sendCode(e) {
     e.preventDefault();
