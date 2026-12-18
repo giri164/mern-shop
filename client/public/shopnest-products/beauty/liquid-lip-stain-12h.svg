@@ -1,0 +1,8 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600">
+  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ede9fe"/><stop offset="1" stop-color="#cffafe"/></linearGradient></defs>
+  <rect width="600" height="600" rx="48" fill="url(#g)"/>
+  <circle cx="300" cy="235" r="125" fill="#ffffff" fill-opacity=".72" stroke="#7c3aed" stroke-width="8"/>
+  <path d="M240 210h120v50H240zM260 260h80v95h-80z" fill="#7c3aed" fill-opacity=".88"/>
+  <text x="300" y="420" text-anchor="middle" font-family="Arial,sans-serif" font-size="30" font-weight="700" fill="#1e293b">Liquid Lip Stain 12H</text>
+  <text x="300" y="465" text-anchor="middle" font-family="Arial,sans-serif" font-size="22" fill="#64748b">Velvetta  -  Makeup</text>
+</svg>

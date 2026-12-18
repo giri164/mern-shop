@@ -2,22 +2,20 @@
 
 @theme {
   --font-sans: "Plus Jakarta Sans", Inter, "Segoe UI", Arial, sans-serif;
-  --color-primary: #7c3aed;
-  --color-primary-dark: #5b21b6;
-  --color-primary-soft: #f3efff;
-  --color-accent: #ec4899;
-  --color-secondary: #1e1b4b;
-  --color-ink: #1e1b4b;
-  --color-muted: #6b6894;
-  --color-line: #e7e3f7;
+  --color-primary: #4f46e5;
+  --color-primary-dark: #4338ca;
+  --color-primary-soft: #eef2ff;
+  --color-accent: #6366f1;
+  --color-secondary: #111827;
+  --color-ink: #111827;
+  --color-muted: #64748b;
+  --color-line: #e5e7eb;
   --color-danger: #e11d48;
   --color-success: #059669;
   --color-warning: #d97706;
-  --color-background: #f7f5ff;
-  --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.9) inset, 0 2px 4px rgba(30, 27, 75, 0.04),
-    0 18px 36px -18px rgba(76, 29, 149, 0.28);
-  --shadow-card-hover: 0 1px 0 rgba(255, 255, 255, 0.9) inset, 0 4px 8px rgba(30, 27, 75, 0.06),
-    0 30px 50px -20px rgba(76, 29, 149, 0.4);
+  --color-background: #f8fafc;
+  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 10px 24px -18px rgba(15, 23, 42, 0.24);
+  --shadow-card-hover: 0 4px 8px rgba(15, 23, 42, 0.06), 0 22px 40px -20px rgba(79, 70, 229, 0.28);
 }
 
 html {
@@ -716,6 +714,284 @@ input[type="checkbox"] {
 @keyframes toast-in {
   from { opacity: 0; transform: perspective(600px) translateY(16px) rotateX(-25deg); }
   to { opacity: 1; transform: perspective(600px) translateY(0) rotateX(0); }
+}
+
+/* Figma reference theme */
+body {
+  background: #f8fafc;
+  background-attachment: scroll;
+  color: #111827;
+}
+
+body::before,
+body::after {
+  display: none;
+}
+
+.nav-3d {
+  background: rgba(255, 255, 255, 0.98);
+  color: #111827;
+  border-bottom: 1px solid #e5e7eb;
+  box-shadow: 0 1px 8px rgba(15, 23, 42, 0.06);
+  backdrop-filter: none;
+}
+
+.nav-3d::after {
+  display: none;
+}
+
+.nav-3d a,
+.nav-3d strong {
+  color: #111827;
+}
+
+.nav-3d .text-slate-300,
+.nav-3d .text-violet-300,
+.nav-3d .text-slate-200 {
+  color: #64748b;
+}
+
+.nav-3d .text-gradient {
+  color: #4f46e5;
+  background: none;
+  -webkit-text-fill-color: #4f46e5;
+}
+
+.nav-search {
+  background: #f1f5f9;
+  border: 1px solid #eef2f7;
+  box-shadow: none;
+}
+
+.nav-search input {
+  background: transparent !important;
+  color: #334155;
+  box-shadow: none !important;
+}
+
+.nav-search button {
+  background: #f1f5f9;
+  color: #64748b;
+  box-shadow: none;
+}
+
+.nav-link {
+  color: #475569;
+  border-radius: 6px;
+  padding: 0.4rem 0.7rem;
+}
+
+.nav-link:hover {
+  background: #eef2ff;
+  color: #4f46e5;
+  transform: none;
+}
+
+.cart-badge {
+  background: #4f46e5;
+  box-shadow: 0 2px 5px rgba(79, 70, 229, 0.28);
+  color: #fff;
+}
+
+.cube-scene {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: #4f46e5;
+  perspective: none;
+  box-shadow: 0 5px 12px rgba(79, 70, 229, 0.24);
+}
+
+.cube-scene::after {
+  content: "";
+  width: 12px;
+  height: 15px;
+  border: 2px solid #fff;
+  border-radius: 2px 2px 4px 4px;
+  box-shadow: inset 0 5px 0 rgba(255, 255, 255, 0.12);
+}
+
+.cube {
+  display: none;
+}
+
+.offer-ticker {
+  display: none;
+}
+
+.hero-carousel {
+  border: 1px solid #e9ecf2;
+  box-shadow: 0 14px 32px -24px rgba(15, 23, 42, 0.28);
+  background: #eef1ff;
+}
+
+.hero-slide {
+  min-height: 330px;
+  background: linear-gradient(110deg, #f8fafc 0%, #eff2ff 58%, #c7d2fe 100%);
+}
+
+.hero-slide::before {
+  background:
+    radial-gradient(420px 280px at 82% 50%, rgba(255, 255, 255, 0.8), transparent 70%);
+}
+
+.slide-accent {
+  background: none;
+  color: #4f46e5;
+  -webkit-text-fill-color: #4f46e5;
+}
+
+.hero-trio-img {
+  filter: drop-shadow(0 18px 22px rgba(15, 23, 42, 0.18));
+}
+
+.btn-3d-dark {
+  background: #4f46e5;
+  color: #fff;
+  border-radius: 8px;
+  box-shadow: 0 8px 18px -10px rgba(79, 70, 229, 0.55);
+}
+
+.btn-3d-dark:hover {
+  background: #4338ca;
+  transform: translateY(-1px);
+  box-shadow: 0 10px 22px -10px rgba(79, 70, 229, 0.62);
+}
+
+.hero-arrow {
+  color: #334155;
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  box-shadow: 0 8px 18px -12px rgba(15, 23, 42, 0.35);
+}
+
+.cat-bubble-ring {
+  background: #fff;
+  border: 1px solid #edf0f5;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.cat-bubble:hover .cat-bubble-ring {
+  border-color: #c7d2fe;
+  box-shadow: 0 8px 18px -12px rgba(79, 70, 229, 0.38);
+  transform: translateY(-2px);
+}
+
+.pcard {
+  border: 1px solid #edf0f5;
+  border-radius: 16px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.pcard:hover {
+  box-shadow: 0 14px 28px -18px rgba(15, 23, 42, 0.26);
+}
+
+.pcard-media {
+  background: #fff;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.pcard-media img {
+  mix-blend-mode: normal;
+}
+
+.pcard-heart,
+.rail-arrow,
+.sort-select,
+.gallery-thumb,
+.brand-tile,
+.live-chip {
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+}
+
+.pcard-cta {
+  color: #fff;
+  background: #4f46e5;
+  border: 0;
+  border-radius: 8px;
+  box-shadow: none;
+}
+
+.pcard-cta:hover:not(:disabled) {
+  background: #4338ca;
+  box-shadow: none;
+  color: #fff;
+  transform: translateY(-1px);
+}
+
+.footer-3d,
+.footer-3d + *,
+.footer-3d {
+  background: #0f172a;
+  color: #cbd5e1;
+  box-shadow: none;
+}
+
+.footer-3d a {
+  color: #cbd5e1;
+}
+
+.footer-3d a:hover {
+  color: #fff;
+}
+
+#main-content {
+  background: transparent;
+}
+
+#main-content h1,
+#main-content h2,
+#main-content h3 {
+  letter-spacing: -0.02em;
+}
+
+#main-content :is(section, article, aside, li, form).bg-white,
+#main-content div.bg-white.rounded-xl,
+#main-content div.bg-white.rounded-2xl,
+#main-content .shadow-card {
+  background: #fff;
+  border: 1px solid #e8edf4;
+  border-radius: 14px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+  backdrop-filter: none;
+}
+
+#main-content :is(button, a).bg-primary,
+#main-content :is(button, a).bg-primary-dark {
+  background: #4f46e5;
+  border-radius: 8px;
+  box-shadow: none;
+  color: #fff;
+}
+
+#main-content :is(button, a).bg-primary:not(:disabled):hover,
+#main-content :is(button, a).bg-primary-dark:not(:disabled):hover {
+  background: #4338ca;
+  box-shadow: 0 8px 16px -12px rgba(79, 70, 229, 0.55);
+  transform: translateY(-1px);
+}
+
+#main-content :is(button, a):is(.border-slate-300, .border-slate-200) {
+  border-color: #e2e8f0;
+  background: #fff;
+  box-shadow: none;
+  border-radius: 8px;
+}
+
+.trust-strip,
+.filter-panel,
+.brand-tile,
+.deals-panel,
+.promo-tile,
+.buy-panel,
+.detail-card,
+.gallery-main,
+.gallery-thumb {
+  border: 1px solid #e8edf4;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
 }
 
 .suggest-panel {
