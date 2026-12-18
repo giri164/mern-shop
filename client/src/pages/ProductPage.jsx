@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { isCancel } from "axios";
-import { AlertCircle, AlertTriangle, ArrowLeft, CheckCircle2, Loader2, PackageX, ShoppingCart } from "lucide-react";
+import { AlertCircle, AlertTriangle, ArrowLeft, CheckCircle2, Heart, Loader2, PackageX, ShoppingCart } from "lucide-react";
 import api from "../api/axios";
 import ProductImage from "../components/ProductImage";
 import QuantitySelector from "../components/QuantitySelector";
@@ -48,12 +48,17 @@ export default function ProductDetails() {
   const [quantity, setQuantity] = useState(1);
   const [adding, setAdding] = useState(false);
   const [feedback, setFeedback] = useState(null); // { type: "success" | "error", text }
+  const [wishlisted, setWishlisted] = useState(false);
+  const [recent, setRecent] = useState([]);
+  const [wishlistBusy, setWishlistBusy] = useState(false);
+  const [selectedVariant, setSelectedVariant] = useState("");
 
   useEffect(() => {
     const controller = new AbortController();
     setStatus("loading");
     setQuantity(1);
     setFeedback(null);
+    setSelectedVariant("");
     window.scrollTo(0, 0);
 
     api
@@ -66,6 +71,17 @@ export default function ProductDetails() {
         }
         setProduct(found);
         setStatus("ready");
+        const key = "shopnest_recent";
+        let ids = [];
+        try { ids = JSON.parse(localStorage.getItem(key) || "[]"); } catch {}
+        ids = [found._id || found.id || id, ...ids.filter((value) => value !== (found._id || found.id || id))].slice(0, 12);
+        localStorage.setItem(key, JSON.stringify(ids));
+        if (user) {
+          api.post(`/api/recent/${id}`).catch(() => {});
+          api.get("/api/wishlist").then(({ data }) =>
+            setWishlisted((data.products || []).some((item) => (item._id || item.id) === id))
+          ).catch(() => {});
+        }
       })
       .catch((err) => {
         if (isCancel(err)) return;
@@ -90,11 +106,15 @@ export default function ProductDetails() {
       navigate("/login", { state: { from: location } });
       return;
     }
+    if (product?.variants?.length && !selectedVariant) {
+      setFeedback({ type: "error", text: "Please select a variant." });
+      return;
+    }
 
     setAdding(true);
     setFeedback(null);
     try {
-      await addToCart(id, quantity);
+      await addToCart(id, quantity, selectedVariant);
       setFeedback({ type: "success", text: `Added ${quantity} to your cart.` });
     } catch (err) {
       setFeedback({
@@ -103,6 +123,27 @@ export default function ProductDetails() {
       });
     } finally {
       setAdding(false);
+    }
+  }
+
+  async function toggleWishlist() {
+    if (!user) {
+      navigate("/login", { state: { from: location } });
+      return;
+    }
+    setWishlistBusy(true);
+    try {
+      if (wishlisted) {
+        await api.delete(`/api/wishlist/${id}`);
+        setWishlisted(false);
+      } else {
+        await api.post(`/api/wishlist/${id}`);
+        setWishlisted(true);
+      }
+    } catch (err) {
+      setFeedback({ type: "error", text: getErrorMessage(err, "Couldn't update your wishlist.") });
+    } finally {
+      setWishlistBusy(false);
     }
   }
 
@@ -167,7 +208,10 @@ export default function ProductDetails() {
     );
   }
 
-  const stock = getProductStock(product);
+  const chosenVariant = product.variants?.find((variant) => variant.sku === selectedVariant);
+  const stock = product.variants?.length
+    ? (chosenVariant ? Number(chosenVariant.stock || 0) : 0)
+    : getProductStock(product);
   const outOfStock = stock <= 0;
   const lowStock = stock > 0 && stock <= LOW_STOCK_LIMIT;
   const rating = Number(product.rating) || 0;
@@ -200,7 +244,7 @@ export default function ProductDetails() {
             <span className="text-slate-500">({reviewCount} reviews)</span>
           </a>
 
-          <p className="mt-5 text-3xl font-bold text-secondary">{formatPrice(product.price)}</p>
+          <p className="mt-5 text-3xl font-bold text-secondary">{formatPrice(chosenVariant?.price ?? product.price)}</p>
 
           <div className="mt-4">
             {outOfStock && <p className="font-medium text-danger">Out of stock</p>}
@@ -217,6 +261,27 @@ export default function ProductDetails() {
             {product.description}
           </p>
 
+          {product.variants?.length > 0 && (
+            <fieldset className="mt-5">
+              <legend className="mb-2 text-sm font-semibold text-ink">Choose an option</legend>
+              <div className="flex flex-wrap gap-2">
+                {product.variants.map((variant) => (
+                  <button
+                    key={variant.sku}
+                    type="button"
+                    onClick={() => { setSelectedVariant(variant.sku); setQuantity(1); }}
+                    aria-pressed={selectedVariant === variant.sku}
+                    disabled={Number(variant.stock || 0) <= 0}
+                    className={`rounded-xl border px-4 py-2 text-sm font-medium ${selectedVariant === variant.sku ? "border-primary bg-primary/10 text-primary" : "border-slate-300 text-secondary"} disabled:cursor-not-allowed disabled:opacity-50`}
+                  >
+                    {variant.name || [variant.color, variant.size].filter(Boolean).join(" / ") || variant.sku}
+                    {Number(variant.stock || 0) <= 0 ? " - unavailable" : ""}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+          )}
+
           <div className="mt-auto border-t border-slate-100 pt-6">
             {!outOfStock && (
               <div className="mb-5 flex items-center gap-4">
@@ -226,6 +291,7 @@ export default function ProductDetails() {
               </div>
             )}
 
+            <div className="flex flex-col gap-3 sm:flex-row">
             <button
               type="button"
               onClick={handleAddToCart}
@@ -235,6 +301,17 @@ export default function ProductDetails() {
               {adding ? <Loader2 size={18} className="animate-spin" /> : <ShoppingCart size={18} />}
               {outOfStock ? "Out of stock" : adding ? "Adding..." : "Add to Cart"}
             </button>
+            <button
+              type="button"
+              onClick={toggleWishlist}
+              disabled={wishlistBusy}
+              aria-pressed={wishlisted}
+              className={`flex items-center justify-center gap-2 rounded-xl border px-5 py-3.5 text-sm font-semibold transition ${wishlisted ? "border-primary bg-primary/10 text-primary" : "border-slate-300 text-secondary hover:border-primary"}`}
+            >
+              <Heart size={18} fill={wishlisted ? "currentColor" : "none"} />
+              {wishlisted ? "Saved" : "Add to wishlist"}
+            </button>
+            </div>
 
             {feedback && (
               <div

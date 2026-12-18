@@ -11,26 +11,28 @@ export function CartProvider({ children }) {
   async function sync(method = "get", suffix = "", data) {
     const key = ++seq.current;
     const response = await api({ method, url: "/api/cart" + suffix, data });
-    if (seq.current !== key) return;
+    if (seq.current !== key) return [];
     const rows = response.data.items ?? response.data.cart?.items;
-    if (!Array.isArray(rows))
-      return method === "get"
-        ? Promise.reject(new Error("Invalid cart"))
-        : sync();
-    setItems(
-      rows
-        .filter((i) => i.product)
-        .map((i) => ({
-          id: i.product._id,
-          product: i.product,
-          quantity: i.qty ?? i.quantity,
-        })),
-    );
+    if (!Array.isArray(rows)) throw new Error("Invalid cart");
+    const nextItems = rows
+      .filter((i) => i.product)
+      .map((i) => ({
+        id: i.product._id,
+        product: i.product,
+        quantity: i.qty ?? i.quantity,
+        variantSku: i.variantSku || "",
+        variantName: i.variantName || "",
+      }));
+    setItems(nextItems);
     setStatus("ready");
+    return nextItems;
   }
   function loadCart() {
     setStatus("loading");
-    sync().catch(() => setStatus("error"));
+    return sync().catch((error) => {
+      setStatus("error");
+      throw error;
+    });
   }
   useEffect(() => {
     setItems([]);
@@ -43,9 +45,9 @@ export function CartProvider({ children }) {
     items,
     status,
     loadCart,
-    addToCart: (productId, qty) => sync("post", "", { productId, qty }),
-    updateQuantity: (id, qty) => sync("put", "/" + id, { qty }),
-    removeItem: (id) => sync("delete", "/" + id),
+    addToCart: (productId, qty, variantSku = "") => sync("post", "", { productId, qty, variantSku }),
+    updateQuantity: (id, qty, variantSku = "") => sync("put", "/" + id, { qty, variantSku }),
+    removeItem: (id, variantSku = "") => sync("delete", "/" + id + (variantSku ? "?variantSku=" + encodeURIComponent(variantSku) : "")),
     clearCart: () => sync("delete"),
   };
   return <Cart.Provider value={value}>{children}</Cart.Provider>;

@@ -44,7 +44,7 @@ export function getCartTotals(items) {
   };
 }
 
-export function getItemIssue(product, quantity) {
+export function getItemIssue(product, quantity, variantSku = "") {
   if (!product) {
     return {
       blocking: true,
@@ -52,7 +52,10 @@ export function getItemIssue(product, quantity) {
     };
   }
 
-  const stock = getProductStock(product);
+  const variant = variantSku
+    ? product.variants?.find((item) => item.sku === variantSku)
+    : null;
+  const stock = variant ? Number(variant.stock || 0) : getProductStock(product);
 
   if (stock <= 0) {
     return {

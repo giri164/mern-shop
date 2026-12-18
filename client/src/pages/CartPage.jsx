@@ -133,9 +133,10 @@ export default function Cart() {
           )}
 
           <ul className="space-y-4">
-            {items.map(({ id, product, quantity }) => {
-              const issue = getItemIssue(product, quantity);
-              const stock = getProductStock(product);
+            {items.map(({ id, product, quantity, variantSku, variantName }) => {
+              const issue = getItemIssue(product, quantity, variantSku);
+              const variant = variantSku ? product.variants?.find((item) => item.sku === variantSku) : null;
+              const stock = variant ? Number(variant.stock || 0) : getProductStock(product);
               const busy = busyId === id || busyId === "all";
 
               return (
@@ -162,12 +163,13 @@ export default function Cart() {
                         >
                           {product.name}
                         </Link>
+                        {variantName && <p className="mt-1 text-xs font-medium text-primary">{variantName}</p>}
                         <p className="mt-1 text-sm text-slate-500">{formatPrice(product.price)} each</p>
                       </div>
 
                       <button
                         type="button"
-                        onClick={() => runAction(id, () => removeItem(id))}
+                        onClick={() => runAction(id, () => removeItem(id, variantSku))}
                         disabled={busy}
                         aria-label={`Remove ${product.name}`}
                         className="rounded-xl p-2 text-slate-400 transition hover:bg-red-50 hover:text-danger disabled:cursor-not-allowed"
@@ -191,7 +193,7 @@ export default function Cart() {
                         value={quantity}
                         max={stock}
                         disabled={busy}
-                        onChange={(next) => runAction(id, () => updateQuantity(id, next))}
+                        onChange={(next) => runAction(id, () => updateQuantity(id, next, variantSku))}
                       />
                       <p className="text-sm text-slate-500">
                         Subtotal{" "}

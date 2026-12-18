@@ -35,6 +35,10 @@ const createReview = async (req, res) => {
     res.status(400);
     throw new Error('Comment is required');
   }
+  if (comment.trim().length > 1000) {
+    res.status(400);
+    throw new Error('Comment is too long');
+  }
 
   const product = await Product.findById(req.params.id);
   if (!product) {

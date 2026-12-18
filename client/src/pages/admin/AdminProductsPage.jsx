@@ -4,7 +4,7 @@ import {useEffect,useState} from 'react'
 import {products,details,changeProduct,message} from './service'
 import Pagination from '../../components/Pagination'
 import {formatPrice} from '../../utils/helpers'
-const empty={name:'',brand:'',category:'Mobiles',price:'',stock:'',image:'',description:''}
+const empty={name:'',brand:'',category:'Mobiles',price:'',stock:'',image:'',description:'',variants:''}
 export default function AdminProductsPage(){
  const [form,edit]=useState(null),[search,filter]=useState(''),[page,go]=useState(1)
  const [data,set]=useState(null),[error,fail]=useState(''),[busy,lock]=useState(false),[revision,reload]=useState(0)
@@ -26,9 +26,17 @@ export default function AdminProductsPage(){
  {error&&<p role="alert">{error}</p>}
  {form?<form onSubmit={e=>{
    e.preventDefault()
-   const body=Object.fromEntries(Object.keys(empty).map(k=>[k,String(form[k]??'').trim()]))
+   const body=Object.fromEntries(Object.keys(empty).filter(k=>k!=='variants').map(k=>[k,String(form[k]??'').trim()]))
+   let variants=[]
+   if(form.variants){
+     if(Array.isArray(form.variants)) variants=form.variants
+     else {
+       try{variants=JSON.parse(form.variants)}catch{return fail('Variants must be valid JSON.')}
+       if(!Array.isArray(variants))return fail('Variants must be a JSON array.')
+     }
+   }
    if(['name','brand','description'].some(k=>!body[k]))return fail('Please enter all product details.')
-   save(form._id,{...body,price:Number(body.price),stock:Number(body.stock)})
+   save(form._id,{...body,price:Number(body.price),stock:Number(body.stock),variants})
  }}>
  <h2 className="text-xl font-bold mb-4">{form._id?'Edit product':'New product'}</h2>
  <fieldset disabled={busy} className="grid sm:grid-cols-2 gap-4">
@@ -36,7 +44,7 @@ export default function AdminProductsPage(){
  const attrs={value:form[k]??'',onChange:e=>edit({...form,[k]:e.target.value}),required:k!=='image'||!form._id}
  return <label key={k}>{k==='image'?'Image URL':k}
  {k==='category'?<select {...attrs}>{['Mobiles','Laptops','Cameras','Books','Watches','Apparel','Shoes'].map(c=><option key={c}>{c}</option>)}</select>
- :k==='description'?<textarea {...attrs}/>:<input {...attrs} type={['price','stock'].includes(k)?'number':k==='image'?'url':'text'} min={k==='price'?0.01:0} step={k==='price'?0.01:1}/>}</label>
+ :k==='description'||k==='variants'?<textarea {...attrs} value={k==='variants'&&Array.isArray(form[k])?JSON.stringify(form[k],null,2):attrs.value} onChange={e=>edit({...form,[k]:e.target.value})}/>:<input {...attrs} type={['price','stock'].includes(k)?'number':k==='image'?'url':'text'} min={k==='price'?0.01:0} step={k==='price'?0.01:1}/>}</label>
  })}
  <button className="primary">Save product</button><button type="button" onClick={()=>edit(null)}>Cancel</button>
  </fieldset></form>:<>

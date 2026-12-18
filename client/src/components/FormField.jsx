@@ -18,6 +18,8 @@ export default function FormField({
           id={id}
           name={id}
           type={show ? "text" : type}
+          aria-invalid={error ? "true" : undefined}
+          aria-describedby={error ? `${id}-error` : undefined}
           className="p-3 flex-1 outline-none"
         />
         {type === "password" && (
@@ -25,13 +27,14 @@ export default function FormField({
             type="button"
             className="px-3 text-sm text-primary"
             onClick={() => setShow(!show)}
+            aria-label={`${show ? "Hide" : "Show"} ${label.toLowerCase()}`}
           >
             {show ? "Hide" : "Show"}
           </button>
         )}
       </div>
       {error && (
-        <small role="alert" className="text-danger">
+        <small id={`${id}-error`} role="alert" className="mt-1 block text-danger">
           {error}
         </small>
       )}

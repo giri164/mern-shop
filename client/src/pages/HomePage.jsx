@@ -3,10 +3,11 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {AlertCircle,PackageSearch,SlidersHorizontal} from "lucide-react";
 import {loadCatalogue,selectProducts} from "../utils/catalogue";
-import {useAuth} from "../context/AuthContext";
-import api from "../api/axios";
+
+import api,{preview} from "../api/axios";
 import ProductCard from "../components/Tile";
 import Pagination from "../components/Pagination";
+import { useAuth } from "../context/AuthContext";
 
 const PAGE_SIZE = 8; // 2 rows on the 4-column layout
 
@@ -28,26 +29,83 @@ function ProductSkeleton() {
 }
 
 export default function Home() {
+  const { user } = useAuth();
   // search, category and page live in the URL so the back button and shared links work
   const [searchParams, setSearchParams] = useSearchParams();
   const search = searchParams.get("search") ?? "";
   const category = searchParams.get("category") ?? "";
-  const {user}=useAuth()
-  const storageKey='mern.saved.'+(user?user._id||user.id||user.email||'customer':'guest')
+  const [recent,setRecent]=useState([])
+  useEffect(() => {
+    let active = true;
+    const loadRecent = async () => {
+      try {
+        if (user) {
+          let ids = [];
+          try { ids = JSON.parse(localStorage.getItem("shopnest_recent") || "[]"); } catch {}
+          if (ids.length) await api.post("/api/recent/sync", { productIds: ids });
+          const { data } = await api.get("/api/recent");
+          if (active) setRecent(data.products || []);
+        } else {
+          let ids = [];
+          try { ids = JSON.parse(localStorage.getItem("shopnest_recent") || "[]"); } catch {}
+          const responses = await Promise.all(ids.slice(0, 8).map((id) =>
+            api.get(`/api/products/${id}`).then(({ data }) => data.product ?? data).catch(() => null)
+          ));
+          if (active) setRecent(responses.filter(Boolean));
+        }
+      } catch {
+        if (active) setRecent([]);
+      }
+    };
+    loadRecent();
+    return () => { active = false; };
+  }, [user]);
+
+
   const [saved,setSaved]=useState([])
+  const [saving,setSaving]=useState(true)
   const [warning,warn]=useState('')
+  const guestKey='mern.saved.guest'
   useEffect(()=>{
+    let active=true
+    setSaving(true)
+    setSaved([])
+    warn('')
+    async function readSaved(){
+      try {
+        const ids=user
+          ? (await api.get('/api/wishlist')).data.products.map(p=>p._id??p.id)
+          : JSON.parse(localStorage.getItem(guestKey)||'[]')
+        if(active){setSaved(Array.isArray(ids)?ids:[]);setSaving(false)}
+      }catch{
+        if(active)warn('Could not load saved items. Refresh to retry.')
+      }
+    }
+    readSaved()
+    return ()=>{active=false}
+  },[user])
+  async function toggle(id){
+    if(saving)return
+    setSaving(true)
+    warn('')
+    const removing=saved.includes(id)
+    const next=removing?saved.filter(v=>v!==id):[...saved,id]
     try{
-      const list=JSON.parse(localStorage.getItem(storageKey)||'[]')
-      setSaved(Array.isArray(list)?list:[])
-    }catch{setSaved([])}
-  },[storageKey])
-  function toggle(id){
-    const next=saved.includes(id)?saved.filter(v=>v!==id):[...saved,id]
-    setSaved(next)
-    try{localStorage.setItem(storageKey,JSON.stringify(next))}
-    catch{warn('Storage unavailable. Saved items will only last on this page.')}
+      if(user){
+        const path='/api/wishlist/'+encodeURIComponent(id)
+        if(removing)await api.delete(path)
+        else await api.post(path)
+      }else localStorage.setItem(guestKey,JSON.stringify(next))
+      setSaved(next)
+    }catch{warn('Could not update saved items. Please retry.')}
+    finally{setSaving(false)}
   }
+  const get=k=>searchParams.get(k)||''
+  const local=preview||Boolean(get('saved'))
+  const requestedPage=Math.max(1,parseInt(get('page'))||1)
+  const sort=get('sort')
+  const minPrice=get('min'),maxPrice=get('max'),rating=get('rating'),inStock=get('stock')
+  const [meta,setMeta]=useState({})
   const [rows,setRows]=useState([])
   const [status,setStatus]=useState('loading')
   const [error,setError]=useState('')
@@ -55,7 +113,17 @@ export default function Home() {
   useEffect(()=>{
     const controller=new AbortController()
     setStatus('loading')
-    loadCatalogue(api,controller.signal).then(list=>{
+    const params={page:requestedPage,limit:PAGE_SIZE,search:search||undefined,category:category||undefined,
+      sort:sort==='low'?'priceAsc':sort==='high'?'priceDesc':sort||'newest',
+      minPrice:minPrice||undefined,maxPrice:maxPrice||undefined,rating:rating||undefined,inStock:inStock?'true':undefined}
+    const request=local?loadCatalogue(api,controller.signal):
+      api.get('/api/products',{params,signal:controller.signal}).then(({data})=>{
+        if(!controller.signal.aborted)setMeta({total:data.total,pages:data.pages??data.totalPages??1})
+        const list=Array.isArray(data)?data:data.products??data.data
+        if(!Array.isArray(list))throw Error('Unexpected catalogue response')
+        return list
+      })
+    request.then(list=>{
       if(!controller.signal.aborted){setRows(list);setStatus('ready')}
     }).catch(err=>{
       if(controller.signal.aborted)return
@@ -63,12 +131,12 @@ export default function Home() {
       setStatus('error')
     })
     return ()=>controller.abort()
-  },[retryCount])
-  const get=k=>searchParams.get(k)||''
-  const filtered=selectProducts(rows,searchParams,saved)
-  const totalPages=Math.ceil(filtered.length/PAGE_SIZE)
+  },[retryCount,local,requestedPage,search,category,sort,minPrice,maxPrice,rating,inStock])
+  const filtered=local?selectProducts(rows,searchParams,saved):rows
+  if(local&&sort==='popularity')filtered.sort((a,b)=>(b.numReviews||0)-(a.numReviews||0))
+  const totalPages=local?Math.ceil(filtered.length/PAGE_SIZE):meta.pages||1
   const page=Math.min(totalPages||1,Math.max(1,parseInt(get('page'))||1))
-  const products=filtered.slice((page-1)*PAGE_SIZE,page*PAGE_SIZE)
+  const products=local?filtered.slice((page-1)*PAGE_SIZE,page*PAGE_SIZE):rows
   function updateParams(values){
     const next=new URLSearchParams(searchParams)
     next.delete('page')
@@ -94,17 +162,17 @@ export default function Home() {
     </section>
     <section id="products" className="mt-10">
       <div className="catalog-tools">
-        <div><h2>{heading}</h2><p>{hasFilters?filtered.length+' products':'Popular picks and great finds, all in one place.'}</p></div>
+        <div><h2>{heading}</h2><p>{hasFilters?(local?filtered.length:meta.total??rows.length)+' products':'Popular picks and great finds, all in one place.'}</p></div>
         {hasFilters&&<button onClick={()=>setSearchParams(get('saved')?{saved:'1'}:{})}>Clear filters</button>}
         <button aria-expanded={open} onClick={()=>setOpen(!open)}><SlidersHorizontal size={16}/> Filters</button>
         <select aria-label="Sort products" value={get('sort')} onChange={e=>updateParams({sort:e.target.value})}>
-          <option value="">Featured</option><option value="low">Price low to high</option><option value="high">Price high to low</option><option value="rating">Highest rated</option>
+          <option value="">Featured</option><option value="low">Price low to high</option><option value="high">Price high to low</option><option value="rating">Highest rated</option><option value="popularity">Most reviewed</option>
         </select>
       </div>
       {open&&<div className="catalog-tools filters">
         {['min','max'].map(k=><label key={k}>{k==='min'?'Minimum':'Maximum'} ₹ <input type="number" min="0" value={get(k)} onChange={e=>updateParams({[k]:e.target.value})}/></label>)}
         <select aria-label="Minimum rating" value={get('rating')} onChange={e=>updateParams({rating:e.target.value})}>
-         <option value="">All ratings</option>{[4,3,2,1].map(n=><option key={n} value={n}>{n} stars and up</option>)}
+         <option value="">All ratings</option>{[4.5,4,3,2,1].map(n=><option key={n} value={n}>{n} stars and up</option>)}
         </select>
         <label><input type="checkbox" checked={!!get('stock')} onChange={e=>updateParams({stock:e.target.checked?'1':''})}/> In stock only</label>
       </div>}
@@ -157,13 +225,19 @@ export default function Home() {
           <>
             <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
               {products.map((product) => (
-                <ProductCard key={product._id ?? product.id} product={product} saved={saved.includes(product._id??product.id)} toggle={toggle} />
+                <ProductCard key={product._id ?? product.id} product={product} saved={saved.includes(product._id??product.id)} toggle={toggle} saving={saving} />
               ))}
             </div>
             <Pagination page={page} totalPages={totalPages} onChange={goToPage} />
           </>
         )}
       </section>
+      {recent.length>0&&!hasFilters&&<section className="mt-10">
+        <h2 className="mb-4">Recently viewed</h2>
+        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+          {recent.slice(0,8).map(p=><ProductCard key={p._id??p.id} product={p} saved={saved.includes(p._id??p.id)} toggle={toggle} saving={saving}/>)}
+        </div>
+      </section>}
     </div>
   );
 }

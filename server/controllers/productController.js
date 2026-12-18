@@ -27,12 +27,42 @@ const getProducts = async (req, res) => {
   const category = typeof req.query.category === 'string' ? req.query.category.trim() : '';
   const baseFilter = category ? { category } : {};
 
+  const minPrice = req.query.minPrice !== undefined ? Number(req.query.minPrice) : null;
+  const maxPrice = req.query.maxPrice !== undefined ? Number(req.query.maxPrice) : null;
+  const minRating = req.query.rating !== undefined ? Number(req.query.rating) : null;
+  if ((minPrice !== null && (!Number.isFinite(minPrice) || minPrice < 0)) ||
+      (maxPrice !== null && (!Number.isFinite(maxPrice) || maxPrice < 0)) ||
+      (minRating !== null && (!Number.isFinite(minRating) || minRating < 0 || minRating > 5))) {
+    res.status(400);
+    throw new Error('Invalid filter values');
+  }
+  if (minPrice !== null && maxPrice !== null && minPrice > maxPrice) {
+    res.status(400);
+    throw new Error('Minimum price cannot exceed maximum price');
+  }
+  if (minPrice !== null || maxPrice !== null) {
+    baseFilter.price = {};
+    if (minPrice !== null) baseFilter.price.$gte = minPrice;
+    if (maxPrice !== null) baseFilter.price.$lte = maxPrice;
+  }
+  if (minRating !== null) baseFilter.rating = { $gte: minRating };
+  if (req.query.inStock === 'true') baseFilter.stock = { $gt: 0 };
+
+  const sortOptions = {
+    priceAsc: { price: 1, createdAt: -1 },
+    priceDesc: { price: -1, createdAt: -1 },
+    newest: { createdAt: -1 },
+    rating: { rating: -1, numReviews: -1, createdAt: -1 },
+    popularity: { numReviews: -1, rating: -1, createdAt: -1 },
+  };
+  const sort = sortOptions[req.query.sort] || sortOptions.newest;
+
   let result;
   if (search) {
     // 1) Full-word search using the text index, best matches first
     result = await findPage(
       { ...baseFilter, $text: { $search: search } },
-      { score: { $meta: 'textScore' } },
+      sort,
       { ...LIST_FIELDS, score: { $meta: 'textScore' } },
       page, limit
     );
@@ -40,11 +70,11 @@ const getProducts = async (req, res) => {
     if (result.total === 0) {
       result = await findPage(
         { ...baseFilter, name: { $regex: escapeRegex(search), $options: 'i' } },
-        { createdAt: -1 }, LIST_FIELDS, page, limit
+        sort, LIST_FIELDS, page, limit
       );
     }
   } else {
-    result = await findPage(baseFilter, { createdAt: -1 }, LIST_FIELDS, page, limit);
+    result = await findPage(baseFilter, sort, LIST_FIELDS, page, limit);
   }
 
   res.set('Cache-Control', 'public, max-age=30'); // browsers/CDN may cache for 30s
@@ -67,12 +97,27 @@ const getProductById = async (req, res) => {
   res.json(product);
 };
 
-const PRODUCT_FIELDS = ['name', 'brand', 'description', 'price', 'image', 'category', 'stock'];
+const PRODUCT_FIELDS = ['name', 'brand', 'description', 'price', 'image', 'category', 'stock', 'variants'];
 
 // POST /api/products  (admin)
 const createProduct = async (req, res) => {
   const body = req.body || {};
   const data = Object.fromEntries(PRODUCT_FIELDS.map((f) => [f, body[f]]));
+  if (data.variants) {
+    if (!Array.isArray(data.variants)) { res.status(400); throw new Error('Variants must be an array'); }
+    const skus = data.variants.map((v) => String(v.sku || '').trim());
+    if (skus.some((sku) => !sku) || new Set(skus).size !== skus.length) {
+      res.status(400); throw new Error('Each variant needs a unique SKU');
+    }
+    data.variants = data.variants.map((v) => ({
+      sku: String(v.sku).trim(),
+      name: String(v.name || ''),
+      size: String(v.size || ''),
+      color: String(v.color || ''),
+      price: v.price === undefined || v.price === '' ? undefined : Number(v.price),
+      stock: Number(v.stock),
+    })).filter((v) => Number.isFinite(v.stock) && v.stock >= 0);
+  }
   const product = await Product.create(data);
   res.status(201).json(product);
 };
@@ -88,6 +133,13 @@ const updateProduct = async (req, res) => {
   PRODUCT_FIELDS.forEach((f) => {
     if (body[f] !== undefined) product[f] = body[f];
   });
+  if (body.variants !== undefined) {
+    if (!Array.isArray(body.variants)) { res.status(400); throw new Error('Variants must be an array'); }
+    const skus = body.variants.map((v) => String(v.sku || '').trim());
+    if (skus.some((sku) => !sku) || new Set(skus).size !== skus.length) {
+      res.status(400); throw new Error('Each variant needs a unique SKU');
+    }
+  }
   res.json(await product.save());
 };
 

@@ -1,6 +1,15 @@
 const mongoose = require('mongoose');
 const { CATEGORIES } = require('../utils/constants');
 
+const variantSchema = new mongoose.Schema({
+  sku: { type: String, required: true, trim: true },
+  name: { type: String, trim: true, default: '' },
+  size: { type: String, trim: true, default: '' },
+  color: { type: String, trim: true, default: '' },
+  price: { type: Number, min: 0 },
+  stock: { type: Number, required: true, min: 0, default: 0 },
+}, { _id: false });
+
 const productSchema = new mongoose.Schema(
   {
     name: { type: String, required: true, trim: true },
@@ -12,6 +21,7 @@ const productSchema = new mongoose.Schema(
     stock: { type: Number, required: true, min: 0, default: 0 }, // available quantity
     rating: { type: Number, default: 0 },     // average of reviews
     numReviews: { type: Number, default: 0 },
+    variants: { type: [variantSchema], default: [] },
   },
   { timestamps: true }
 );

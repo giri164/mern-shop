@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, Navigate } from "react-router-dom";
+import { Link, Navigate, useNavigate } from "react-router-dom";
 import { Check, Circle } from "lucide-react";
 import AuthLayout from "../components/AuthLayout";
 import FormField from "../components/FormField";
@@ -15,13 +15,13 @@ import { getErrorMessage } from "../utils/helpers";
 
 export default function Register() {
   const { user, register } = useAuth();
+  const navigate = useNavigate();
 
   const [form, setForm] = useState({ name: "", email: "", password: "", confirmPassword: "" });
   const [errors, setErrors] = useState({});
   const [serverError, setServerError] = useState("");
   const [loading, setLoading] = useState(false);
 
-  // register() logs the user in, so `user` becomes set and we land on the home page
   if (user) return <Navigate to="/" replace />;
 
   function handleChange(e) {
@@ -55,6 +55,10 @@ export default function Register() {
     setServerError("");
     try {
       await register(form.name.trim(), form.email.trim(), form.password);
+      navigate("/login", {
+        replace: true,
+        state: { registered: true },
+      });
     } catch (err) {
       const message = getErrorMessage(err, "Couldn't create your account.");
       const duplicate =

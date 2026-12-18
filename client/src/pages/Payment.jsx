@@ -18,14 +18,21 @@ import {
   AlertCircle,
   CheckCircle2,
   Clock,
-  CreditCard,
-  Landmark,
   Loader2,
   PackageX,
-  Smartphone,
+  ShieldCheck,
   XCircle,
 } from "lucide-react";
-import { ORDER_STATUS, PAYMENT_WINDOW_MS, cancelOrder, getOrder, payOrder } from "../api/orders";
+import {
+  IS_DEMO,
+  ORDER_STATUS,
+  PAYMENT_WINDOW_MS,
+  cancelOrder,
+  createRazorpayOrder,
+  getOrder,
+  payOrder,
+  verifyRazorpayPayment,
+} from "../api/orders";
 import Button, { buttonClasses } from "../components/Button";
 import ConfirmDialog from "../components/ConfirmDialog";
 import DemoBanner from "../components/DemoBanner";
@@ -37,9 +44,7 @@ import useCountdown from "../hooks/useCountdown";
 import { formatPrice, getErrorMessage } from "../utils/helpers";
 
 const METHODS = [
-  { id: "UPI", label: "UPI", description: "Pay with any UPI app", icon: Smartphone },
-  { id: "CARD", label: "Debit / Credit Card", description: "Visa, Mastercard, RuPay", icon: CreditCard },
-  { id: "NETBANKING", label: "Net Banking", description: "Pay from your bank account", icon: Landmark },
+  { id: "RAZORPAY", label: "Razorpay Secure Checkout", description: "UPI, cards, net banking and wallets", icon: ShieldCheck },
 ];
 
 const PAYABLE = [ORDER_STATUS.PENDING_PAYMENT, ORDER_STATUS.PAYMENT_FAILED];
@@ -65,7 +70,7 @@ export default function Payment() {
   const [retryCount, setRetryCount] = useState(0);
 
   const [review,setReview]=useState(false);
-  const [method, setMethod] = useState("UPI");
+  const [method, setMethod] = useState("RAZORPAY");
   const [simulateFailure, setSimulateFailure] = useState(false);
   const [processing, setProcessing] = useState(false);
   const [paid, setPaid] = useState(false);
@@ -122,6 +127,58 @@ export default function Payment() {
     setNotice(null);
 
     try {
+      if (!IS_DEMO) {
+        if (!window.Razorpay) {
+          await new Promise((resolve, reject) => {
+            const script = document.querySelector('script[data-razorpay]');
+            if (script) {
+              script.addEventListener("load", resolve, { once: true });
+              script.addEventListener("error", reject, { once: true });
+              return;
+            }
+            const razorpayScript = document.createElement("script");
+            razorpayScript.src = "https://checkout.razorpay.com/v1/checkout.js";
+            razorpayScript.async = true;
+            razorpayScript.dataset.razorpay = "true";
+            razorpayScript.onload = resolve;
+            razorpayScript.onerror = reject;
+            document.body.appendChild(razorpayScript);
+          });
+        }
+
+        const checkout = await createRazorpayOrder(id);
+        await new Promise((resolve, reject) => {
+          const razorpay = new window.Razorpay({
+            key: checkout.keyId,
+            amount: checkout.amount,
+            currency: checkout.currency,
+            name: "ShopNest",
+            description: `Order ${order.id}`,
+            order_id: checkout.razorpayOrderId,
+            prefill: {
+              name: order.shippingAddress?.fullName || "",
+              contact: order.shippingAddress?.phone || "",
+            },
+            theme: { color: "#4f46e5" },
+            handler: async (response) => {
+              try {
+                await verifyRazorpayPayment(id, response);
+                resolve();
+              } catch (error) {
+                reject(error);
+              }
+            },
+            modal: { ondismiss: () => reject(new Error("Payment cancelled in Razorpay.")) },
+          });
+          razorpay.on("payment.failed", (response) => {
+            reject(new Error(response?.error?.description || "Razorpay payment failed."));
+          });
+          razorpay.open();
+        });
+        setPaid(true);
+        return;
+      }
+
       await payOrder(id, { method, simulateFailure });
       setPaid(true);
     } catch (err) {
@@ -365,24 +422,40 @@ export default function Payment() {
             </div>
 
             <p className="mt-4 text-xs text-slate-500">
-              This is a mock payment. No card, UPI or bank details are needed and no money is charged.
+              {IS_DEMO
+                ? "This demo does not connect to Razorpay and no money is charged."
+                : "Payments are securely processed by Razorpay. You may pay with UPI, card, net banking or wallet."}
             </p>
 
-            {review && !expired && <section aria-live="polite" className="mt-5 rounded-xl border border-indigo-200 bg-indigo-50 p-4 text-center">
-              <h3 className="font-bold">{METHODS.find(m=>m.id===method).label} · {formatPrice(order.total)}</h3>
-              {method==="UPI" && <><DemoQR order={order}/><p className="text-sm">Scan with your camera to view the demo order reference. This QR cannot transfer money.</p></>}
-              <p className="mt-2 text-sm">Confirm below to simulate payment.</p>
-            </section>}
-            <label className="mt-5 flex w-fit cursor-pointer items-center gap-2 text-sm text-ink">
-              <input
-                type="checkbox"
-                checked={simulateFailure}
-                onChange={(e) => setSimulateFailure(e.target.checked)}
-                disabled={processing || expired}
-                className="h-4 w-4 rounded accent-primary"
-              />
-              Simulate a payment failure
-            </label>
+            {review && !expired && (
+              <section aria-live="polite" className="mt-5 rounded-2xl border border-indigo-100 bg-indigo-50/70 p-5 text-center">
+                <h3 className="font-bold text-secondary">Razorpay Secure Checkout · {formatPrice(order.total)}</h3>
+                {IS_DEMO ? (
+                  <>
+                    <DemoQR order={order}/>
+                    <p className="text-sm text-slate-600">Demo preview only. No payment or transfer will occur.</p>
+                  </>
+                ) : (
+                  <>
+                    <p className="mt-3 text-sm text-slate-600">
+                      Use <strong>Open Razorpay</strong> to pay by UPI, card, net banking or wallet.
+                    </p>
+                  </>
+                )}
+              </section>
+            )}
+            {IS_DEMO && (
+              <label className="mt-5 flex w-fit cursor-pointer items-center gap-2 text-sm text-ink">
+                <input
+                  type="checkbox"
+                  checked={simulateFailure}
+                  onChange={(e) => setSimulateFailure(e.target.checked)}
+                  disabled={processing || expired}
+                  className="h-4 w-4 rounded accent-primary"
+                />
+                Simulate a payment failure
+              </label>
+            )}
 
             <div className="mt-6 flex flex-col gap-3 sm:flex-row">
               <Button
@@ -392,7 +465,11 @@ export default function Payment() {
                 disabled={expired}
                 className="sm:min-w-48"
               >
-                {!review ? "Proceed" : hasFailed ? "Retry demo payment" : "Confirm demo payment"}
+                {!review
+                  ? (IS_DEMO ? "Review payment" : "Pay securely")
+                  : hasFailed
+                    ? (IS_DEMO ? "Retry demo payment" : "Retry Razorpay")
+                    : (IS_DEMO ? "Confirm demo payment" : "Open Razorpay")}
               </Button>
               <Button
                 variant="secondary"

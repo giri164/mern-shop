@@ -8,6 +8,8 @@ const orderItemSchema = new mongoose.Schema(
     image: { type: String, required: true },
     price: { type: Number, required: true },
     qty: { type: Number, required: true, min: 1 },
+    variantSku: { type: String, trim: true, default: '' },
+    variantName: { type: String, trim: true, default: '' },
   },
   { _id: false }
 );
@@ -25,6 +27,8 @@ const orderSchema = new mongoose.Schema(
     user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     items: { type: [orderItemSchema], required: true },
     shippingAddress: {
+      fullName: { type: String, default: '' },
+      phone: { type: String, default: '' },
       address: { type: String, required: true },
       city: { type: String, required: true },
       postalCode: { type: String, required: true },
@@ -43,8 +47,11 @@ const orderSchema = new mongoose.Schema(
       method: { type: String, enum: PAYMENT_METHODS },
       transactionId: String,
       paidAt: Date,
+      razorpayOrderId: String,
     },
     expiresAt: { type: Date, required: true }, // pay before this time
+    discountPrice: { type: Number, default: 0, min: 0 },
+    couponCode: { type: String, default: '', trim: true, uppercase: true },
   },
   { timestamps: true }
 );

@@ -12,14 +12,22 @@ const getOrCreateCart = (userId) =>
 
 // Build the response with product details and prices
 const cartResponse = async (cart) => {
-  await cart.populate('items.product', 'name brand price image stock');
+  await cart.populate('items.product', 'name brand price image stock variants');
   const items = cart.items
     .filter((item) => item.product) // skip products that were deleted
-    .map((item) => ({
-      product: item.product,
-      qty: item.qty,
-      subtotal: round2(item.product.price * item.qty),
-    }));
+    .map((item) => {
+      const variant = item.variantSku
+        ? item.product.variants?.find((v) => v.sku === item.variantSku)
+        : null;
+      const price = variant?.price ?? item.product.price;
+      return {
+        product: item.product,
+        qty: item.qty,
+        variantSku: item.variantSku || '',
+        variantName: variant?.name || '',
+        subtotal: round2(price * item.qty),
+      };
+    });
   return {
     items,
     itemsPrice: round2(items.reduce((sum, item) => sum + item.subtotal, 0)),
@@ -53,7 +61,7 @@ const getCart = async (req, res) => {
 
 // POST /api/cart   body: { productId, qty }
 const addToCart = async (req, res) => {
-  const { productId, qty = 1 } = req.body || {};
+  const { productId, qty = 1, variantSku = '' } = req.body || {};
   const quantity = parseQty(qty, res);
 
   const product = await Product.findById(productId);
@@ -63,12 +71,34 @@ const addToCart = async (req, res) => {
   }
 
   const cart = await getOrCreateCart(req.user._id);
-  const existing = cart.items.find((item) => item.product.equals(product._id));
+  let stock = product.stock;
+  if (product.variants?.length) {
+    const variant = product.variants.find((v) => v.sku === variantSku);
+    if (!variant) {
+      res.status(400);
+      throw new Error('Please select a valid product variant');
+    }
+    stock = variant.stock;
+  } else if (variantSku) {
+    res.status(400);
+    throw new Error('This product does not support the selected variant');
+  }
+  if (quantity > stock) {
+    res.status(400);
+    throw new Error(stock === 0 ? `${product.name} is out of stock` : `Only ${stock} available`);
+  }
+
+  const existing = cart.items.find((item) =>
+    item.product.equals(product._id) && (item.variantSku || '') === String(variantSku)
+  );
   const newQty = (existing ? existing.qty : 0) + quantity;
-  checkStock(product, newQty, res);
+  if (newQty > stock) {
+    res.status(400);
+    throw new Error(`Only ${stock} available`);
+  }
 
   if (existing) existing.qty = newQty;
-  else cart.items.push({ product: product._id, qty: quantity });
+  else cart.items.push({ product: product._id, qty: quantity, variantSku: String(variantSku) });
 
   await cart.save();
   res.json(await cartResponse(cart));
@@ -77,8 +107,11 @@ const addToCart = async (req, res) => {
 // PUT /api/cart/:productId   body: { qty }
 const updateCartItem = async (req, res) => {
   const quantity = parseQty((req.body || {}).qty, res);
+  const variantSku = String((req.body || {}).variantSku || '');
   const cart = await getOrCreateCart(req.user._id);
-  const item = cart.items.find((i) => i.product.toString() === req.params.productId);
+  const item = cart.items.find((i) =>
+    i.product.toString() === req.params.productId && (i.variantSku || '') === variantSku
+  );
   if (!item) {
     res.status(404);
     throw new Error('Item not in cart');
@@ -89,7 +122,16 @@ const updateCartItem = async (req, res) => {
     res.status(404);
     throw new Error('Product not found');
   }
-  checkStock(product, quantity, res);
+  let stock = product.stock;
+  if (variantSku) {
+    const variant = product.variants?.find((v) => v.sku === variantSku);
+    if (!variant) {
+      res.status(400);
+      throw new Error('The selected product variant is no longer available');
+    }
+    stock = variant.stock;
+  }
+  checkStock({ ...product.toObject(), stock }, quantity, res);
 
   item.qty = quantity;
   await cart.save();
@@ -99,7 +141,10 @@ const updateCartItem = async (req, res) => {
 // DELETE /api/cart/:productId
 const removeCartItem = async (req, res) => {
   const cart = await getOrCreateCart(req.user._id);
-  cart.items = cart.items.filter((i) => i.product.toString() !== req.params.productId);
+  const variantSku = String(req.query.variantSku || '');
+  cart.items = cart.items.filter((i) =>
+    i.product.toString() !== req.params.productId || (i.variantSku || '') !== variantSku
+  );
   await cart.save();
   res.json(await cartResponse(cart));
 };

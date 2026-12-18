@@ -4,6 +4,7 @@ const cartItemSchema = new mongoose.Schema(
   {
     product: { type: mongoose.Schema.Types.ObjectId, ref: 'Product', required: true },
     qty: { type: Number, required: true, min: 1 },
+    variantSku: { type: String, trim: true, default: '' },
   },
   { _id: false }
 );
