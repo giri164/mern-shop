@@ -41,12 +41,14 @@ export default function AdminProductsPage(){
  <button className="primary">Save product</button><button type="button" onClick={()=>edit(null)}>Cancel</button>
  </fieldset></form>:<>
  <input type="search" aria-label="Search products" placeholder="Search products by name" value={search} onChange={e=>{filter(e.target.value);go(1)}}/>
- {!data?!error&&'Loading…':!data.products.length?'No products found.':data.products.map(p=>
- <article key={p._id} className="row">
- <div className="size-16 shrink-0"><ProductImage src={productPhoto(p)} alt={p.name} iconSize={32}/></div><div className="flex-1"><b>{p.name}</b><p className="text-sm text-slate-500">{p.category} · {formatPrice(p.price)} · {p.stock} in stock</p></div>
+ {!data?!error&&'Loading…':!data.products.length?'No products found.':<div className="ms-table"><table>
+ <thead><tr>{['Product','Category','Price','Stock','Actions'].map(h=><th key={h}>{h}</th>)}</tr></thead>
+ <tbody>{data.products.map(p=><tr key={p._id}><td><div className="flex gap-3 items-center">
+ <div className="size-16 shrink-0"><ProductImage src={productPhoto(p)} alt={p.name} iconSize={32}/></div><b>{p.name}</b></div></td>
+ <td>{p.category}</td><td>{formatPrice(p.price)}</td><td className={p.stock<4?'text-amber-700 font-bold':''}>{p.stock}</td><td>
  <div className="flex gap-2"><button disabled={busy} onClick={()=>run(async()=>edit(await details(p._id)))}>Edit</button>
  <button className="remove" disabled={busy} onClick={()=>{if(window.confirm('Delete '+p.name+'?'))save(p._id,null)}}>Delete</button></div>
- </article>)}
+ </td></tr>)}</tbody></table></div>}
  <Pagination page={page} totalPages={data?.pages||0} onChange={go}/>
  </>}
  </>

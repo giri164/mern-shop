@@ -1,7 +1,7 @@
 import QRCode from "../components/qr";
 function DemoQR({order}) {
   const qr = new QRCode(0,1);
-  qr.addData("ShopNest DEMO ONLY | No payment | Order "+order.id+" | INR "+Number(order.total).toFixed(2));
+  qr.addData("MERN Shop DEMO ONLY | No payment | Order "+order.id+" | INR "+Number(order.total).toFixed(2));
   qr.make();
   const n=qr.getModuleCount();
   let path="";

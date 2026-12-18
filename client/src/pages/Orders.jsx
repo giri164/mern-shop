@@ -28,18 +28,18 @@ export default function Orders(){
  request.then(data=>{if(active)setRows(data)}).catch(e=>{if(active)setError(e.response?.data?.message||e.message)})
  return ()=>{active=false}
  },[id])
- return <main className="mx-auto max-w-2xl px-4 py-8"><h1 className="font-bold text-3xl mb-6">{id?'Order details':'My orders'}</h1>
+ return <main className={id?"mx-auto max-w-2xl px-4 py-8":"mx-auto max-w-6xl px-4 py-8"}><h1 className="font-bold text-3xl mb-6">{id?'Order details':'My orders'}</h1>
  <ConfirmDialog open={!!target} title="Cancel order?" message={target?.status==='PAID'?'This will simulate a full refund. No money will move.':'This order will be cancelled.'} confirmText="Yes, cancel order" cancelText="Keep order" loading={busy} onCancel={()=>setTarget(null)} onConfirm={cancel}/>
  {notice&&<p role="alert" className="text-red-700 mb-4">{notice}</p>}
- {error||(!rows?'Loading…':!rows.length?'No orders yet.':rows.map(o=><article className="mb-5 bg-white shadow-card rounded-xl p-6" key={o.id}>
- <div className="flex flex-wrap justify-between gap-2"><Link className="text-primary" to={'/orders/'+o.id}>#{o.id}</Link><strong>{o.status.replaceAll('_',' ')}</strong></div>
+ {error||(!rows?'Loading…':!rows.length?'No orders yet.':<div className={id?"":"ms-orders"}>{rows.map(o=><article className="mb-5 bg-white shadow-card rounded-xl p-6" key={o.id}>
+ <div className="flex flex-wrap justify-between gap-2"><Link className="text-primary" to={'/orders/'+o.id}>#{o.id}</Link><strong data-status={o.status}>{o.status.replaceAll('_',' ')}</strong></div>
  <p className="text-sm text-slate-500">{new Date(o.createdAt).toLocaleString('en-IN')}</p>
- <OrderItemsList items={o.items}/><PriceSummary {...o}/>
+ {!id&&<Link className="text-sm text-primary" to={"/orders/"+o.id}>View details →</Link>}<OrderItemsList items={o.items}/><PriceSummary {...o}/>
  {id&&<p className="my-4">{[o.shippingAddress?.address,o.shippingAddress?.city,o.shippingAddress?.postalCode,o.shippingAddress?.country].filter(Boolean).join(', ')}</p>}
  {['PENDING_PAYMENT','PAYMENT_FAILED'].includes(o.status)&&<Link className={buttonClasses()} to={'/pay/'+o.id}>Pay now</Link>}
  {(['PENDING_PAYMENT','PAYMENT_FAILED'].includes(o.status)||(IS_DEMO&&o.status==='PAID'))&&
  <button className="ml-3 mt-3 rounded-xl border border-red-200 px-4 py-3 text-red-700" disabled={busy} onClick={()=>setTarget(o)}>Cancel order</button>}
  {o.demoRefund&&<p className="mt-3 text-sm text-emerald-700">Full refund simulated. No money moved.</p>}
- </article>))}
+ </article>)}</div>)}
  <Link className="block text-primary mt-4" to={id?'/orders':'/'}>{id?'All orders':'Continue shopping'}</Link></main>
 }

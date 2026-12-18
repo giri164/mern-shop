@@ -23,23 +23,23 @@ export default function AdminOrdersPage(){
  return <>
  <div className="row"><h1>Order management</h1>
  <button disabled={busy} onClick={()=>reload(n=>n+1)}>Refresh</button></div>
- <label>Filter by status<select disabled={busy} value={status} onChange={e=>{filter(e.target.value);go(1);say('')}}>
- <option value="">All orders</option>
- {['PENDING_PAYMENT','PAID','SHIPPED','DELIVERED','CANCELLED','PAYMENT_FAILED'].map(s=><option key={s} value={s}>{s.replaceAll('_',' ')}</option>)}
- </select></label>
+ <div className="flex gap-2 overflow-auto" aria-label="Order status">
+ {['','PENDING_PAYMENT','PAID','SHIPPED','DELIVERED','CANCELLED','PAYMENT_FAILED'].map(v=>
+ <button key={v} disabled={busy} aria-pressed={v===status} className={'whitespace-nowrap text-xs '+(v===status?'primary':'')} onClick={()=>{filter(v);go(1);say('')}}>{v.replaceAll('_',' ')||'ALL'}</button>)}</div>
  {error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
- {!data?!error&&'Loading…':!data.orders.length?'No matching orders.':data.orders.map(o=>{
+ {!data?!error&&'Loading…':!data.orders.length?'No matching orders.':<div className="ms-table"><table><thead><tr>{['Order / date','Customer','Total','Status','Actions'].map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{data.orders.map(o=>{
  const a=o.shippingAddress||{}
- return <article key={o.id}>
- <div className="row"><strong>#{o.id}</strong><b className="text-indigo-700">{o.status.replaceAll('_',' ')}</b></div>
- <p className="text-sm text-slate-500 my-2">{new Date(o.createdAt).toLocaleString('en-IN')} · {o.user?.name||a.fullName||'Customer'} {o.user?.email}</p>
+ return <tr key={o.id}><td><details><summary className="cursor-pointer text-primary">#{o.id}</summary>
  <p>{[a.address,a.city,a.postalCode,a.country,a.phone].filter(Boolean).join(', ')}</p>
  <ul className="my-3">{o.items.map(i=><li key={i.id}>{i.name} × {i.quantity}</li>)}</ul>
- <div className="row"><b>{formatPrice(o.total)} · {o.payment?.method||'No payment method recorded'}</b>
+ 
+ {o.payment?.method||'No payment method recorded'}</details>{new Date(o.createdAt).toLocaleString('en-IN')}</td>
+ <td>{o.user?.name||a.fullName||'Customer'}<br/>{o.user?.email}</td><td>{formatPrice(o.total)}</td>
+ <td><strong data-status={o.status}>{o.status.replaceAll('_',' ')}</strong></td><td>
  <div className="flex flex-wrap gap-2">
  {['PAID','SHIPPED'].includes(o.status)&&<button className="primary" disabled={busy} onClick={()=>update(o,o.status==='PAID'?'SHIPPED':'DELIVERED')}>{o.status==='PAID'?'Mark shipped':'Mark delivered'}</button>}
  {['PENDING_PAYMENT','PAID','PAYMENT_FAILED'].includes(o.status)&&<button className="remove" disabled={busy} onClick={()=>update(o,'CANCELLED')}>Cancel order</button>}
- </div></div></article>})}
+ </div></td></tr>})}</tbody></table></div>}
  <Pagination page={page} totalPages={data?.pages||0} onChange={go}/>
  </>
 }

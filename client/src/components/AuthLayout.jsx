@@ -4,7 +4,7 @@ export default function AuthLayout({ title, description, children }) {
     <main className="mx-auto max-w-md p-5 my-6">
       <section className="bg-white shadow-card rounded-2xl p-7">
         <Link to="/" className="text-primary font-bold">
-          ShopNest
+          MERN Shop
         </Link>
         <h1 className="text-3xl font-bold mt-5">{title}</h1>
         <p className="text-slate-500 text-sm my-4">{description}</p>

@@ -1,34 +1,16 @@
+import {Feature} from "../components/Store";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { isCancel } from "axios";
-import {
-  AlertCircle,
-  BookOpen,
-  Camera,
-  Footprints,
-  Laptop,
-  LayoutGrid,
-  PackageSearch,
-  Shirt,
-  Smartphone,
-  Watch,
-} from "lucide-react";
+import {AlertCircle,PackageSearch,SlidersHorizontal} from "lucide-react";
+import {loadCatalogue,selectProducts} from "../utils/catalogue";
+import {useAuth} from "../context/AuthContext";
 import api from "../api/axios";
-import ProductCard from "../components/ProductCard";
+import ProductCard from "../components/Tile";
 import Pagination from "../components/Pagination";
 
 const PAGE_SIZE = 8; // 2 rows on the 4-column layout
 
-const CATEGORIES = [
-  { name: "All", icon: LayoutGrid },
-  { name: "Mobiles", icon: Smartphone },
-  { name: "Laptops", icon: Laptop },
-  { name: "Cameras", icon: Camera },
-  { name: "Books", icon: BookOpen },
-  { name: "Watches", icon: Watch },
-  { name: "Apparel", icon: Shirt },
-  { name: "Shoes", icon: Footprints },
-];
+const photos={Mobiles:'pixelon-8-pro',Laptops:'aerobook-14-laptop',Cameras:'shutter-z50-mirrorless-camera',Books:'clean-code-basics',Watches:'pulse-smartwatch-2',Apparel:'cotton-crew-t-shirt',Shoes:'striderun-running-shoes'}
 
 function ProductSkeleton() {
   return (
@@ -50,124 +32,83 @@ export default function Home() {
   const [searchParams, setSearchParams] = useSearchParams();
   const search = searchParams.get("search") ?? "";
   const category = searchParams.get("category") ?? "";
-  const page = Number(searchParams.get("page")) || 1;
-
-  const [products, setProducts] = useState([]);
-  const [totalPages, setTotalPages] = useState(1);
-  const [status, setStatus] = useState("loading"); // loading | ready | error
-  const [retryCount, setRetryCount] = useState(0);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    setStatus("loading");
-
-    api
-      .get("/api/products", {
-        params: {
-          search: search || undefined,
-          category: category || undefined,
-          page,
-          limit: PAGE_SIZE,
-        },
-        signal: controller.signal,
-      })
-      .then(({ data }) => {
-        // adjust these keys if the backend wraps the list differently
-        const list = Array.isArray(data) ? data : data.products ?? data.data ?? [];
-        setProducts(list);
-        setTotalPages(data.totalPages ?? data.pages ?? 1);
-        setStatus("ready");
-      })
-      .catch((err) => {
-        if (isCancel(err)) return; // a newer request replaced this one
-        setStatus("error");
-      });
-
-    return () => controller.abort();
-  }, [search, category, page, retryCount]);
-
-  function updateParams(changes) {
-    const next = new URLSearchParams(searchParams);
-    Object.entries(changes).forEach(([key, value]) => {
-      if (value) next.set(key, value);
-      else next.delete(key);
-    });
-    // any filter change should send the user back to page 1
-    if (!("page" in changes)) next.delete("page");
-    setSearchParams(next);
+  const {user}=useAuth()
+  const storageKey='mern.saved.'+(user?user._id||user.id||user.email||'customer':'guest')
+  const [saved,setSaved]=useState([])
+  const [warning,warn]=useState('')
+  useEffect(()=>{
+    try{
+      const list=JSON.parse(localStorage.getItem(storageKey)||'[]')
+      setSaved(Array.isArray(list)?list:[])
+    }catch{setSaved([])}
+  },[storageKey])
+  function toggle(id){
+    const next=saved.includes(id)?saved.filter(v=>v!==id):[...saved,id]
+    setSaved(next)
+    try{localStorage.setItem(storageKey,JSON.stringify(next))}
+    catch{warn('Storage unavailable. Saved items will only last on this page.')}
   }
-
-  function goToPage(nextPage) {
-    updateParams({ page: nextPage > 1 ? String(nextPage) : "" });
-    document.getElementById("products")?.scrollIntoView({ behavior: "smooth" });
+  const [rows,setRows]=useState([])
+  const [status,setStatus]=useState('loading')
+  const [error,setError]=useState('')
+  const [retryCount,setRetryCount]=useState(0)
+  useEffect(()=>{
+    const controller=new AbortController()
+    setStatus('loading')
+    loadCatalogue(api,controller.signal).then(list=>{
+      if(!controller.signal.aborted){setRows(list);setStatus('ready')}
+    }).catch(err=>{
+      if(controller.signal.aborted)return
+      setError(err.response?'Catalogue request failed (HTTP '+err.response.status+').':err.code==='ECONNABORTED'?'The server took too long to respond.':'Check the API address, server availability and browser access permissions.')
+      setStatus('error')
+    })
+    return ()=>controller.abort()
+  },[retryCount])
+  const get=k=>searchParams.get(k)||''
+  const filtered=selectProducts(rows,searchParams,saved)
+  const totalPages=Math.ceil(filtered.length/PAGE_SIZE)
+  const page=Math.min(totalPages||1,Math.max(1,parseInt(get('page'))||1))
+  const products=filtered.slice((page-1)*PAGE_SIZE,page*PAGE_SIZE)
+  function updateParams(values){
+    const next=new URLSearchParams(searchParams)
+    next.delete('page')
+    for(const [k,v] of Object.entries(values)) v?next.set(k,v):next.delete(k)
+    setSearchParams(next)
   }
-
-  const hasFilters = Boolean(search || category);
-  const heading = search ? `Results for "${search}"` : category || "All products";
-
-  return (
-    <div className="mx-auto max-w-7xl px-4 pb-16 sm:px-6 lg:px-8">
-      {/* Hero */}
-      <section className="relative mt-6 overflow-hidden rounded-xl bg-secondary px-6 py-14 text-white shadow-card sm:px-12 sm:py-20">
-        <div className="pointer-events-none absolute -right-20 -top-24 h-80 w-80 rounded-full bg-primary/50 blur-3xl" />
-        <div className="relative max-w-xl">
-          <h1 className="text-3xl font-bold leading-tight sm:text-5xl">
-            Everything you need, delivered to your door
-          </h1>
-          <p className="mt-4 text-base text-slate-300 sm:text-lg">
-            Phones, laptops, cameras, books and more from brands you trust, with honest
-            reviews and quick delivery across India.
-          </p>
-          <a
-            href="#products" onClick={e=>{e.preventDefault();document.getElementById("products")?.scrollIntoView()}}
-            className="mt-8 inline-block rounded-xl bg-primary px-7 py-3 text-sm font-semibold text-white transition hover:bg-primary-dark"
-          >
-            Shop Now
-          </a>
-        </div>
-      </section>
-
-      {/* Categories */}
-      <section className="mt-10">
-        <h2 className="text-xl font-bold text-secondary">Shop by category</h2>
-        <div className="mt-4 flex gap-3 overflow-x-auto pb-2">
-          {CATEGORIES.map(({ name, icon: Icon }) => {
-            const active = (name === "All" && !category) || name === category;
-            return (
-              <button
-                key={name}
-                type="button"
-                onClick={() => updateParams({ category: name === "All" ? "" : name })}
-                aria-pressed={active}
-                className={`flex shrink-0 items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium transition ${
-                  active
-                    ? "bg-primary text-white shadow-card"
-                    : "bg-white text-ink shadow-card hover:text-primary hover:shadow-card-hover"
-                }`}
-              >
-                <Icon size={18} />
-                {name}
-              </button>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* Products */}
-      <section id="products" className="mt-10 scroll-mt-24">
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-xl font-bold text-secondary">{heading}</h2>
-          {hasFilters && (
-            <button
-              type="button"
-              onClick={() => setSearchParams({})}
-              className="text-sm font-medium text-primary hover:underline"
-            >
-              Clear filters
-            </button>
-          )}
-        </div>
-
+  function goToPage(page){
+    updateParams({page})
+    document.getElementById('products')?.scrollIntoView()
+  }
+  const hasFilters=[...searchParams.keys()].some(key=>key!=='page')
+  const heading=get('saved')?'Saved products':search?'Results for "'+search+'"':category||'Featured Products'
+  const [open,setOpen]=useState(false)
+  return (<div className="ms-home pb-16">
+    {!hasFilters && <Feature rows={rows}/>}
+    <section id="categories" className="mt-10">
+      <button className="float-right text-primary text-sm" onClick={()=>setSearchParams({})}>View all categories →</button>
+      <h2>Shop by Category</h2><p className="text-sm text-slate-600">Find exactly what you're looking for.</p>
+      <div className="ms-cats">{Object.entries(photos).map(([name,file])=>
+        <button key={name} aria-pressed={category===name} onClick={()=>updateParams({category:category===name?'':name})}>
+          <img src={import.meta.env.BASE_URL+'shopnest-products/'+file+'.webp'} alt=""/>{name}
+        </button>)}</div>
+    </section>
+    <section id="products" className="mt-10">
+      <div className="catalog-tools">
+        <div><h2>{heading}</h2><p>{hasFilters?filtered.length+' products':'Popular picks and great finds, all in one place.'}</p></div>
+        {hasFilters&&<button onClick={()=>setSearchParams(get('saved')?{saved:'1'}:{})}>Clear filters</button>}
+        <button aria-expanded={open} onClick={()=>setOpen(!open)}><SlidersHorizontal size={16}/> Filters</button>
+        <select aria-label="Sort products" value={get('sort')} onChange={e=>updateParams({sort:e.target.value})}>
+          <option value="">Featured</option><option value="low">Price low to high</option><option value="high">Price high to low</option><option value="rating">Highest rated</option>
+        </select>
+      </div>
+      {open&&<div className="catalog-tools filters">
+        {['min','max'].map(k=><label key={k}>{k==='min'?'Minimum':'Maximum'} ₹ <input type="number" min="0" value={get(k)} onChange={e=>updateParams({[k]:e.target.value})}/></label>)}
+        <select aria-label="Minimum rating" value={get('rating')} onChange={e=>updateParams({rating:e.target.value})}>
+         <option value="">All ratings</option>{[4,3,2,1].map(n=><option key={n} value={n}>{n} stars and up</option>)}
+        </select>
+        <label><input type="checkbox" checked={!!get('stock')} onChange={e=>updateParams({stock:e.target.checked?'1':''})}/> In stock only</label>
+      </div>}
+      <p role="status">{warning}</p>
         {status === "loading" && (
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
             {Array.from({ length: PAGE_SIZE }, (_, i) => (
@@ -181,7 +122,7 @@ export default function Home() {
             <AlertCircle size={40} className="mx-auto text-danger" />
             <h3 className="mt-4 text-lg font-semibold text-secondary">Couldn't load products</h3>
             <p className="mt-1 text-sm text-slate-500">
-              Check your connection and give it another go.
+              {error}
             </p>
             <button
               type="button"
@@ -196,7 +137,7 @@ export default function Home() {
         {status === "ready" && products.length === 0 && (
           <div className="rounded-xl bg-white px-6 py-16 text-center shadow-card">
             <PackageSearch size={40} className="mx-auto text-slate-400" />
-            <h3 className="mt-4 text-lg font-semibold text-secondary">No products found</h3>
+            <h3 className="mt-4 text-lg font-semibold text-secondary">{get("saved")&&!saved.length?"Use the heart on a product to save it here.":"No products found"}</h3>
             <p className="mt-1 text-sm text-slate-500">
               Try a different search term or pick another category.
             </p>
@@ -216,7 +157,7 @@ export default function Home() {
           <>
             <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
               {products.map((product) => (
-                <ProductCard key={product._id ?? product.id} product={product} />
+                <ProductCard key={product._id ?? product.id} product={product} saved={saved.includes(product._id??product.id)} toggle={toggle} />
               ))}
             </div>
             <Pagination page={page} totalPages={totalPages} onChange={goToPage} />

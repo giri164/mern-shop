@@ -46,27 +46,27 @@ export default function Reviews({ productId, onReviewPosted }) {
   }
   return (
     <section id="reviews" className="my-8 p-6 bg-white rounded-xl">
-      <h2 className="font-bold text-xl">Customer reviews</h2>
+      <div><h2 className="font-bold text-xl">Customer reviews</h2>
       {rows.map((r, i) => (
         <p key={r._id || i} className="my-3">
           <b>{r.name}</b> <StarRating value={r.rating} /> {r.comment}
         </p>
       ))}
-      {message}
+      <p role="status">{message}</p></div>
       {user && (
         <form onSubmit={submit} className="flex gap-3 flex-wrap mt-5">
-          <select aria-label="Rating" name="rating">
+          <h2 className="text-xl font-bold">Write a review</h2><select aria-label="Rating" name="rating">
             {[5, 4, 3, 2, 1].map((n) => (
               <option key={n}>{n}</option>
             ))}
           </select>
-          <input
+          <textarea rows={3} aria-label="Your review"
             className="border rounded p-2"
             placeholder="Your review"
             name="comment"
             required
           />
-          <button disabled={busy} className="text-primary">
+          <button disabled={busy} className="ms-primary">
             Post review
           </button>
         </form>

@@ -76,7 +76,7 @@ export default function Register() {
   return (
     <AuthLayout
       title="Create Account"
-      description="Join ShopNest to save your cart and keep track of your orders."
+      description="Join MERN Shop to save your cart and keep track of your orders."
     >
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
         {serverError && (

@@ -1,3 +1,5 @@
+import {Search,Truck,ShoppingCart,UserRound} from "lucide-react";
+import {Brand,Footer,CategoryBar,Tracker} from "./components/Store";
 import Admin from "./pages/admin/Admin";
 import {
   Link,
@@ -51,9 +53,7 @@ export default function App() {
         <div className="mx-auto max-w-7xl px-4 py-4 flex flex-wrap gap-4 items-center text-sm font-semibold">
 
           {/* Logo */}
-          <Link className="text-primary text-2xl tracking-tight" to="/">
-            ShopNest
-          </Link>
+          <Link className="text-primary text-2xl tracking-tight" to="/"><Brand/></Link>
 
           {/* Search Bar */}
           <form
@@ -67,31 +67,24 @@ export default function App() {
               navigate("/?search=" + encodeURIComponent(search));
             }}
           >
-            <input
+            <Search size={18} className="self-center mr-2 text-slate-500"/><input key={location.search} defaultValue={new URLSearchParams(location.search).get("search")??""}
               className="py-3 flex-1 outline-none"
               name="search"
-              placeholder="Find a product"
-              aria-label="Find a product"
+              placeholder="Search for products, brands and more"
+              aria-label="Search for products, brands and more"
             />
 
             <button
               type="submit"
-              className="text-primary"
+              className="ms-primary my-1"
             >
               Search
             </button>
-          </form>
+          </form><Link className="flex items-center gap-2" to="/track"><Truck size={18}/>Track Order</Link>
 
           {/* Authentication and Orders */}
           {user ? (
             <>
-              <Link
-                to="/orders"
-                className="hover:text-primary transition"
-              >
-                My Orders
-              </Link>
-
               <button
                 onClick={logout}
                 className="hover:text-danger transition"
@@ -105,7 +98,7 @@ export default function App() {
                 to="/login"
                 className="hover:text-primary transition"
               >
-                Login
+                <UserRound size={17} className="inline"/> Login /
               </Link>
 
               <Link
@@ -119,17 +112,17 @@ export default function App() {
 
           {/* Shopping Cart */}
           <Link
-            className="bg-primary px-4 py-2 text-white rounded-xl hover:bg-primary-dark transition"
+            className="cart-link"
             to="/cart"
           >
-            Cart ({items.reduce((sum, item) => sum + item.quantity, 0)})
+            <ShoppingCart className="inline mr-2" size={18}/>Cart <b>{items.reduce((sum, item) => sum + item.quantity, 0)}</b>
           </Link>
         </div>
-      </nav>
+      </nav><CategoryBar/>
       {user?.isAdmin === true && <div className="bg-slate-900 text-white"><div className="max-w-7xl mx-auto px-4 py-3 flex gap-5 text-sm"><strong>Admin</strong><Link to="/admin/products">Products</Link><Link to="/admin/orders">Orders</Link></div></div>} 
 
       {/* Application Routes */}
-      <Routes>
+      <Routes><Route path="/track" element={user?<Tracker/>:<Navigate to="/login" state={{from:location}} replace/>}/>
         <Route path="/admin/products" element={<Admin key="products" section="products"/>}/>
         <Route path="/admin/orders" element={<Admin key="orders" section="orders"/>}/>
 
@@ -187,7 +180,7 @@ export default function App() {
           element={<Navigate to="/" replace />}
         />
 
-      </Routes>
+      </Routes><Footer/>
     </>
   );
 }
